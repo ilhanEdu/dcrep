@@ -1,0 +1,101 @@
+/**
+ * Contribution persistence + voiding (messageCreate / messageDelete / update).
+ */
+
+import { and, eq, gte } from 'drizzle-orm';
+import type { ContributionFeatures, ContributionType, ChannelType } from '@dcrep/shared';
+import type { Database } from '../client';
+import { contributions } from '../schema/index';
+import type { Contribution } from '../schema/index';
+
+export interface RecordContributionInput {
+  serverMemberId: string;
+  channelDiscordId: string;
+  channelType: ChannelType;
+  messageDiscordId: string;
+  contentHash: string;
+  features: ContributionFeatures;
+  qualityScore: number;
+  type?: ContributionType;
+}
+
+export async function recordContribution(
+  db: Database,
+  input: RecordContributionInput,
+): Promise<Contribution> {
+  const [row] = await db
+    .insert(contributions)
+    .values({
+      serverMemberId: input.serverMemberId,
+      channelDiscordId: input.channelDiscordId,
+      channelType: input.channelType,
+      messageDiscordId: input.messageDiscordId,
+      contentHash: input.contentHash,
+      features: input.features,
+      qualityScore: input.qualityScore,
+      type: input.type ?? 'message',
+    })
+    .returning();
+  return row!;
+}
+
+/** Void every contribution tied to a deleted message; returns affected member ids. */
+export async function voidContributionsByMessage(
+  db: Database,
+  messageDiscordId: string,
+): Promise<string[]> {
+  const rows = await db
+    .update(contributions)
+    .set({ voided: true })
+    .where(eq(contributions.messageDiscordId, messageDiscordId))
+    .returning({ serverMemberId: contributions.serverMemberId });
+  return [...new Set(rows.map((r) => r.serverMemberId))];
+}
+
+export async function getContributionByMessage(
+  db: Database,
+  messageDiscordId: string,
+): Promise<Contribution | undefined> {
+  const [row] = await db
+    .select()
+    .from(contributions)
+    .where(eq(contributions.messageDiscordId, messageDiscordId))
+    .limit(1);
+  return row;
+}
+
+/** Re-score a contribution within the edit window (messageUpdate). */
+export async function rescoreContribution(
+  db: Database,
+  messageDiscordId: string,
+  qualityScore: number,
+  features: ContributionFeatures,
+  contentHash: string,
+): Promise<void> {
+  await db
+    .update(contributions)
+    .set({ qualityScore, features, contentHash })
+    .where(eq(contributions.messageDiscordId, messageDiscordId));
+}
+
+/** True if this content hash already exists for the member within the window. */
+export async function isDuplicateForMember(
+  db: Database,
+  serverMemberId: string,
+  contentHash: string,
+  windowHours: number,
+): Promise<boolean> {
+  const since = new Date(Date.now() - windowHours * 3_600_000);
+  const rows = await db
+    .select({ id: contributions.id })
+    .from(contributions)
+    .where(
+      and(
+        eq(contributions.serverMemberId, serverMemberId),
+        eq(contributions.contentHash, contentHash),
+        gte(contributions.scoredAt, since),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
