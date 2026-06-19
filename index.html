@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>dcRep — a reputation layer for Discord</title>
+  <meta name="description" content="Every community has the ones who actually build it — and the ones who just talk. Today the noise wins. We're changing that. Join the waitlist.">
+  <meta property="og:title" content="dcRep">
+  <meta property="og:description" content="Your best members deserve better. A reputation layer for Discord communities.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#f4eee2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- scroll progress -->
+  <div class="progress" id="progress" aria-hidden="true"></div>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <a href="#top" class="brand">
+      <span class="brand-mark"></span>
+      <span class="brand-name">dcRep</span>
+    </a>
+    <a href="#join" class="topbar-cta">Join the waitlist</a>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero" id="top">
+    <div class="hero-inner">
+      <p class="eyebrow fade" style="--d:0s">A reputation layer for Discord</p>
+      <h1 class="headline fade" style="--d:.08s">
+        Your best members
+        <br>
+        deserve <span class="mark-word">better<svg class="underline" viewBox="0 0 220 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 12 C 55 4, 150 4, 217 9" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></span>.
+      </h1>
+      <p class="sub fade" style="--d:.16s">
+        The people who actually carry your community are easy to overlook.
+        We're building a better way to notice them.
+      </p>
+      <form class="form fade" id="form-top" style="--d:.24s" novalidate>
+        <div class="field">
+          <input type="email" name="email" placeholder="you@email.com" autocomplete="email" required aria-label="Email address">
+          <button type="submit">
+            <span class="btn-text">Join the waitlist</span>
+            <span class="btn-loading" hidden>Joining…</span>
+          </button>
+        </div>
+        <p class="note">No spam. One email, when it opens.</p>
+      </form>
+      <div class="success fade" hidden>
+        <p class="success-line">Thank you, you're on the list.</p>
+        <p class="note">We're opening dcRep to a few communities at a time. We'll be in touch.</p>
+      </div>
+      <span class="scroll-hint fade" style="--d:.4s" aria-hidden="true">Scroll</span>
+    </div>
+  </section>
+
+  <!-- Manifesto -->
+  <main class="manifesto">
+
+    <!-- Chapter I -->
+    <section class="chapter">
+      <p class="line reveal">Every server has them.</p>
+      <p class="line-sub reveal">
+        The members who read before they reply. Who answer the hard question at 2am.
+        Who write the guide nobody asked for — but everyone needed.
+      </p>
+    </section>
+
+    <!-- Diptych: two members, same week -->
+    <section class="diptych-wrap">
+      <p class="line reveal">Two members. One week.</p>
+      <p class="line-sub reveal">Both were “active.” Only one left anything behind.</p>
+
+      <div class="diptych reveal" id="diptych">
+        <!-- the builder -->
+        <article class="feed feed-deep">
+          <header class="feed-head">
+            <span class="av av-a">R</span>
+            <span class="feed-user">ren <span class="feed-time">· Tue, 2:14 AM</span></span>
+          </header>
+          <div class="msg">
+            <p>Found the timeout bug — the retry loop was holding the connection open. Here's the fix, and why it happens.</p>
+            <div class="codeblock" aria-hidden="true"><span></span><span></span><span></span></div>
+          </div>
+          <div class="reacts">
+            <span class="react">✅ 12</span>
+            <span class="react">🙏 8</span>
+            <span class="solved">marked solved</span>
+          </div>
+          <p class="feed-foot">She went deep. <strong>One post that mattered.</strong></p>
+        </article>
+
+        <!-- the talker -->
+        <article class="feed feed-noise">
+          <header class="feed-head">
+            <span class="av av-b">J</span>
+            <span class="feed-user">jay <span class="feed-time">· all week</span></span>
+          </header>
+          <div class="spam" aria-hidden="true">
+            <span class="chip">gm</span><span class="chip">first</span><span class="chip">nice</span><span class="chip">+1</span><span class="chip">this</span><span class="chip">lol</span><span class="chip">based</span><span class="chip">fr fr</span><span class="chip">wen moon</span><span class="chip">w</span><span class="chip">same</span><span class="chip">👀</span><span class="chip">gm</span><span class="chip">+1</span><span class="chip">real</span>
+          </div>
+          <p class="feed-foot">He just showed up. <strong>600 messages that said nothing.</strong></p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Noise flood -->
+    <section class="noise-scene" aria-label="A flood of low-effort chatter">
+      <div class="noise-rows" aria-hidden="true">
+        <div class="noise-row r-a"><span>gm</span><span>first</span><span>nice</span><span>+1</span><span>this</span><span>fr</span><span>lol</span><span>same</span><span>based</span><span>w</span><span>real</span><span>👀</span><span>gm</span><span>any updates?</span><span>ser</span><span>wen</span><span>gm</span><span>first</span><span>nice</span><span>+1</span><span>this</span><span>fr</span></div>
+        <div class="noise-row r-b"><span>lol</span><span>same</span><span>based</span><span>gm gm</span><span>+1</span><span>this</span><span>w</span><span>real</span><span>fr fr</span><span>nice one</span><span>👍</span><span>agreed</span><span>ser</span><span>wen moon</span><span>gm</span><span>first</span><span>+1</span><span>this</span><span>same</span><span>based</span><span>lol</span></div>
+        <div class="noise-row r-c"><span>this</span><span>+1</span><span>gm</span><span>nice</span><span>fr</span><span>lol</span><span>w</span><span>real</span><span>same</span><span>based</span><span>👀</span><span>first</span><span>gm gm</span><span>any updates?</span><span>ser</span><span>+1</span><span>this</span><span>nice</span><span>fr</span><span>lol</span><span>w</span></div>
+        <div class="noise-row r-d"><span>based</span><span>w</span><span>real</span><span>gm</span><span>+1</span><span>this</span><span>same</span><span>nice</span><span>first</span><span>fr fr</span><span>lol</span><span>👍</span><span>wen</span><span>ser</span><span>gm</span><span>+1</span><span>this</span><span>same</span><span>based</span><span>w</span><span>real</span></div>
+        <div class="noise-row r-e"><span>gm</span><span>nice</span><span>+1</span><span>this</span><span>fr</span><span>lol</span><span>same</span><span>based</span><span>w</span><span>real</span><span>👀</span><span>first</span><span>gm</span><span>any updates?</span><span>ser</span><span>wen</span><span>nice</span><span>+1</span><span>this</span><span>fr</span><span>lol</span></div>
+      </div>
+      <p class="noise-verdict reveal">Today, the noise wins.</p>
+    </section>
+
+    <!-- The reason -->
+    <section class="chapter">
+      <p class="line reveal">Because every tool you have counts <span class="ink-strike">messages</span> — not meaning.</p>
+      <p class="line-sub reveal">
+        It crowns whoever talks the most, and quietly buries whoever matters most.
+      </p>
+    </section>
+
+    <!-- The leaderboard that flips -->
+    <section class="lb-stage" id="lb-stage">
+      <div class="lb-sticky">
+        <p class="lb-kicker reveal">Same server. Same week.</p>
+        <div class="lb-card" id="lb-card">
+          <p class="lb-caption" id="lb-caption">
+            <span class="cap cap-lie">This is who your tools put on top.</span>
+            <span class="cap cap-truth">This is who actually earned it.</span>
+          </p>
+          <ol class="lb-list" id="lb-list">
+            <li class="lb-row" data-key="gm">
+              <span class="lb-name">gm_warrior</span>
+              <span class="lb-metric"><span class="m-loud">12,431 messages</span><span class="m-real">0 answers</span></span>
+            </li>
+            <li class="lb-row" data-key="hype">
+              <span class="lb-name">hype_lord</span>
+              <span class="lb-metric"><span class="m-loud">9,002 messages</span><span class="m-real">1 answer</span></span>
+            </li>
+            <li class="lb-row" data-key="plus">
+              <span class="lb-name">plus_one_guy</span>
+              <span class="lb-metric"><span class="m-loud">7,888 messages</span><span class="m-real">0 answers</span></span>
+            </li>
+            <li class="lb-row" data-key="side">
+              <span class="lb-name">side_quest</span>
+              <span class="lb-metric"><span class="m-loud">6,540 messages</span><span class="m-real">2 answers</span></span>
+            </li>
+            <li class="lb-row" data-key="dev">
+              <span class="lb-name">quiet_dev</span>
+              <span class="lb-metric"><span class="m-loud">312 messages</span><span class="m-real">helped 40 people</span></span>
+            </li>
+          </ol>
+        </div>
+      </div>
+      <div class="lb-trigger" id="lb-trigger" aria-hidden="true"></div>
+    </section>
+
+    <!-- The turn -->
+    <section class="chapter chapter-turn">
+      <p class="line line-big reveal">It doesn't <span class="clay-em">have</span> to be this way.</p>
+    </section>
+
+    <!-- Hope -->
+    <section class="chapter">
+      <p class="line reveal">Imagine a community that could tell the difference.</p>
+      <p class="line-sub reveal">
+        Where the person who actually helped is the person everyone can see.
+        Where reputation is <em class="serif-i">earned</em> — not farmed.
+      </p>
+    </section>
+
+    <!-- Us (moat) -->
+    <section class="chapter">
+      <p class="line reveal">That's what we're building.</p>
+      <p class="line-sub reveal">
+        How we do it is the part we're keeping to ourselves.
+        What it does for your community is the part we can't wait to show you.
+      </p>
+    </section>
+
+  </main>
+
+  <!-- Final CTA -->
+  <section class="cta" id="join">
+    <div class="cta-inner">
+      <h2 class="cta-title reveal">Be the kind of community<br>that <span class="mark-word">notices<svg class="underline" viewBox="0 0 240 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 12 C 60 4, 165 4, 237 9" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></span>.</h2>
+      <form class="form reveal" id="form-bottom" novalidate>
+        <div class="field">
+          <input type="email" name="email" placeholder="you@email.com" autocomplete="email" required aria-label="Email address">
+          <button type="submit">
+            <span class="btn-text">Join the waitlist</span>
+            <span class="btn-loading" hidden>Joining…</span>
+          </button>
+        </div>
+        <p class="note">No spam. One email, when it opens. <span class="dot">·</span> <span id="waitlist-count">0</span> on the list</p>
+      </form>
+      <div class="success reveal" hidden>
+        <p class="success-line">Thank you, you're on the list.</p>
+        <p class="note">We're opening dcRep to a few communities at a time. We'll be in touch.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span class="brand">
+      <span class="brand-mark"></span>
+      <span class="brand-name brand-name-sm">dcRep</span>
+    </span>
+    <span>© 2026 · Volume is easy. Value is rare.</span>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
