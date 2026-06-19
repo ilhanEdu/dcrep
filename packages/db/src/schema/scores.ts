@@ -7,8 +7,8 @@ import {
   text,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { serverMembers } from './members.js';
-import { scoreComponentEnum, tierEnum, timestamps } from './_shared.js';
+import { serverMembers } from './members';
+import { scoreComponentEnum, tierEnum, timestamps } from './_shared';
 
 /** Append-only ledger of every score-affecting event. */
 export const scoreEvents = pgTable(

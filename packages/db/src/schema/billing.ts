@@ -1,6 +1,6 @@
 import { pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { servers } from './servers.js';
-import { planEnum, subscriptionStatusEnum, timestamps } from './_shared.js';
+import { servers } from './servers';
+import { planEnum, subscriptionStatusEnum, timestamps } from './_shared';
 
 /** Stripe subscription state for a server. */
 export const subscriptions = pgTable('subscriptions', {

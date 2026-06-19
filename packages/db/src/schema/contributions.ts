@@ -9,13 +9,13 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-import { serverMembers } from './members.js';
+import { serverMembers } from './members';
 import {
   channelTypeEnum,
   contributionTypeEnum,
   snowflake,
   timestamps,
-} from './_shared.js';
+} from './_shared';
 
 /** The Contribution Object — one scored unit of activity. */
 export const contributions = pgTable(

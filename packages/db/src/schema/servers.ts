@@ -1,5 +1,5 @@
 import { boolean, jsonb, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
-import { planEnum, snowflake, timestamps } from './_shared.js';
+import { planEnum, snowflake, timestamps } from './_shared';
 
 /** A Discord guild that has installed dcRep. */
 export const servers = pgTable('servers', {

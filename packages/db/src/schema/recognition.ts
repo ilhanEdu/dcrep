@@ -1,6 +1,6 @@
 import { index, jsonb, pgTable, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { serverMembers } from './members.js';
-import { archetypeEnum, badgeEnum, timestamps } from './_shared.js';
+import { serverMembers } from './members';
+import { archetypeEnum, badgeEnum, timestamps } from './_shared';
 
 /** One-time earned achievement badges. */
 export const badges = pgTable(

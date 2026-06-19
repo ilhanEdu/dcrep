@@ -1,7 +1,7 @@
 import { boolean, index, pgTable, real, uuid, varchar } from 'drizzle-orm/pg-core';
-import { contributions } from './contributions.js';
-import { serverMembers } from './members.js';
-import { tierEnum, timestamps } from './_shared.js';
+import { contributions } from './contributions';
+import { serverMembers } from './members';
+import { tierEnum, timestamps } from './_shared';
 
 /** A reaction on a contribution (validation signal). */
 export const reactions = pgTable(

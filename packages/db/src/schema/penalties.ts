@@ -1,6 +1,6 @@
 import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { serverMembers } from './members.js';
-import { appealStatusEnum, penaltyTypeEnum, timestamps } from './_shared.js';
+import { serverMembers } from './members';
+import { appealStatusEnum, penaltyTypeEnum, timestamps } from './_shared';
 
 export const penalties = pgTable(
   'penalties',

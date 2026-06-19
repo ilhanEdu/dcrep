@@ -1,7 +1,7 @@
 import { index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
-import { servers } from './servers.js';
-import { serverMembers } from './members.js';
-import { auditActionEnum, timestamps } from './_shared.js';
+import { servers } from './servers';
+import { serverMembers } from './members';
+import { auditActionEnum, timestamps } from './_shared';
 
 /**
  * Immutable audit log of all admin/mod actions. Append-only: enforce no

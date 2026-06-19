@@ -1,7 +1,7 @@
 import { boolean, index, pgTable, real, text, uuid } from 'drizzle-orm/pg-core';
-import { contributions } from './contributions.js';
-import { serverMembers } from './members.js';
-import { endorsementTypeEnum, timestamps } from './_shared.js';
+import { contributions } from './contributions';
+import { serverMembers } from './members';
+import { endorsementTypeEnum, timestamps } from './_shared';
 
 /** A peer or mod endorsement (validation signal). */
 export const endorsements = pgTable(

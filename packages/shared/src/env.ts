@@ -10,7 +10,8 @@ import { z } from 'zod';
 const botSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.string().url(),
-  REDIS_URL: z.string().url(),
+  // Optional until the Redis-backed queue worker is wired up (Phase 4.12).
+  REDIS_URL: z.string().url().optional(),
   DISCORD_BOT_TOKEN: z.string().min(1),
   DISCORD_CLIENT_ID: z.string().min(1),
 });

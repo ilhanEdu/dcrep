@@ -1,6 +1,6 @@
 import { index, integer, pgTable, real, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import { servers } from './servers.js';
-import { channelTypeEnum, snowflake, timestamps } from './_shared.js';
+import { servers } from './servers';
+import { channelTypeEnum, snowflake, timestamps } from './_shared';
 
 /** Per-channel type + optional scoring-weight override. */
 export const channelConfigs = pgTable(

@@ -8,8 +8,8 @@ import {
   uuid,
   text,
 } from 'drizzle-orm/pg-core';
-import { servers } from './servers.js';
-import { snowflake, tierEnum, timestamps } from './_shared.js';
+import { servers } from './servers';
+import { snowflake, tierEnum, timestamps } from './_shared';
 
 /** A Discord user (global identity, shared across servers). */
 export const members = pgTable('members', {

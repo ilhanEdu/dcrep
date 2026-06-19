@@ -1,6 +1,6 @@
 import { boolean, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
-import { serverMembers } from './members.js';
-import { notificationTypeEnum, timestamps } from './_shared.js';
+import { serverMembers } from './members';
+import { notificationTypeEnum, timestamps } from './_shared';
 
 /** In-app notifications (bell icon) for a member. */
 export const notifications = pgTable(

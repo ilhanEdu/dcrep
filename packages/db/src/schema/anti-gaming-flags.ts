@@ -1,7 +1,7 @@
 import { index, jsonb, pgTable, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { servers } from './servers.js';
-import { serverMembers } from './members.js';
-import { flagStatusEnum, flagTypeEnum, timestamps } from './_shared.js';
+import { servers } from './servers';
+import { serverMembers } from './members';
+import { flagStatusEnum, flagTypeEnum, timestamps } from './_shared';
 
 /** A surfaced anti-gaming flag awaiting (or having had) mod review. */
 export const antiGamingFlags = pgTable(
