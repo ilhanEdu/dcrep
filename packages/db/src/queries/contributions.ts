@@ -14,6 +14,8 @@ export interface RecordContributionInput {
   channelType: ChannelType;
   messageDiscordId: string;
   contentHash: string;
+  /** Raw message text (kept within the active window for similarity checks). */
+  content?: string;
   features: ContributionFeatures;
   qualityScore: number;
   type?: ContributionType;
@@ -31,6 +33,7 @@ export async function recordContribution(
       channelType: input.channelType,
       messageDiscordId: input.messageDiscordId,
       contentHash: input.contentHash,
+      content: input.content ?? null,
       features: input.features,
       qualityScore: input.qualityScore,
       type: input.type ?? 'message',
@@ -71,10 +74,24 @@ export async function rescoreContribution(
   qualityScore: number,
   features: ContributionFeatures,
   contentHash: string,
+  content?: string,
 ): Promise<void> {
   await db
     .update(contributions)
-    .set({ qualityScore, features, contentHash })
+    .set({ qualityScore, features, contentHash, content: content ?? null })
+    .where(eq(contributions.messageDiscordId, messageDiscordId));
+}
+
+/** Update only the stored text (edits beyond the re-score window, §4.3). */
+export async function updateContributionText(
+  db: Database,
+  messageDiscordId: string,
+  content: string,
+  contentHash: string,
+): Promise<void> {
+  await db
+    .update(contributions)
+    .set({ content, contentHash })
     .where(eq(contributions.messageDiscordId, messageDiscordId));
 }
 

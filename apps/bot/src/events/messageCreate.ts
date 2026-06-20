@@ -2,26 +2,30 @@
  * Event: messageCreate (§4.1).
  *
  * ignore bots/webhooks → resolve member → extract features → content hash →
- * originality check → quality score → spam-burst check → persist Contribution
- * Object → enqueue async score recompute.
+ * originality check → channel-flooding diminishing returns → fake-helpful gate
+ * → quality score → persist Contribution Object → enqueue recompute → run
+ * spam-burst + content-duplication detection → track thread engagement.
  */
 
 import type { Message } from 'discord.js';
-import { contentHash } from '@dcrep/shared';
-import { scoreContributionQuality } from '@dcrep/scoring';
-import { detectSpamBurst } from '@dcrep/anti-gaming';
+import { contentHash, round } from '@dcrep/shared';
+import { scoreContributionQuality, QUALITY } from '@dcrep/scoring';
+import { floodingMultiplier, qualifiesAsHelpful } from '@dcrep/anti-gaming';
 import {
+  bumpThreadEngagement,
+  channelMessageCount24h,
   db,
   isDuplicateForMember,
   recordContribution,
+  recordFlag,
   resolveContext,
   touchActivity,
 } from '@dcrep/db';
 import { extractFeatures } from '../lib/feature-extract.js';
 import { resolveChannelType } from '../lib/channel.js';
 import { guildInput, userInput } from '../lib/discord-map.js';
-import { QUALITY } from '@dcrep/scoring';
 import { queueRecompute } from '../services/score-service.js';
+import { checkContentDuplication, checkSpamBurst } from '../services/anti-gaming-service.js';
 
 export async function onMessageCreate(message: Message): Promise<void> {
   // §4.14 — ignore all bot and webhook messages.
@@ -34,14 +38,16 @@ export async function onMessageCreate(message: Message): Promise<void> {
     guildInput(message.guild),
     userInput(message.author),
   );
+  if (!server.setupComplete) return; // §16 #11 — scoring paused until setup is done
   if (serverMember.optedOut) return; // §privacy — opted-out members aren't scored
 
   const channelType = await resolveChannelType(message);
   if (channelType === 'excluded') return;
 
+  const isThread = message.channel.isThread();
   const features = extractFeatures({
     content: message.content,
-    isThreadReply: message.channel.isThread(),
+    isThreadReply: isThread,
     mentionsCount: message.mentions.users.size,
   });
   const hash = contentHash(message.content);
@@ -52,18 +58,33 @@ export async function onMessageCreate(message: Message): Promise<void> {
     QUALITY.originalityWindowHours,
   );
 
-  const quality = scoreContributionQuality({
+  // §11 — fake-helpful gate: a help-channel reply only earns help credit if it
+  // clears the substance bar (length / code / link / steps).
+  const isHelpReply = channelType === 'help' && features.isThreadReply;
+  const helpfulQualifies =
+    !isHelpReply ||
+    qualifiesAsHelpful({
+      memberId: serverMember.id,
+      length: features.length,
+      hasCodeBlock: features.hasCodeBlock,
+      linkCount: features.linkCount,
+      hasSteps: features.hasSteps,
+      postedAt: message.createdAt,
+      firstReactionAt: null,
+    });
+
+  let quality = scoreContributionQuality({
     content: message.content,
     channelType,
     features,
     isDuplicate,
   });
 
-  // §4.1 — spam-burst check (placeholder window uses this message only; the
-  // worker path will batch the member's recent short messages from storage).
-  const burst = detectSpamBurst(message.author.id, [
-    { at: message.createdAt, length: features.length, channelType },
-  ]);
+  // §11 — channel-flooding diminishing returns: the Nth message in this channel
+  // over the trailing 24h is worth a shrinking fraction (1.0, 0.6, 0.36, …).
+  const priorToday = await channelMessageCount24h(db, serverMember.id, message.channelId);
+  const floodFactor = floodingMultiplier(priorToday);
+  if (floodFactor < 1) quality = round(quality * floodFactor);
 
   await recordContribution(db, {
     serverMemberId: serverMember.id,
@@ -71,14 +92,36 @@ export async function onMessageCreate(message: Message): Promise<void> {
     channelType,
     messageDiscordId: message.id,
     contentHash: hash,
+    content: message.content,
     features,
     qualityScore: quality,
-    type: channelType === 'help' && features.isThreadReply ? 'help_answer' : 'message',
+    type: isHelpReply && helpfulQualifies ? 'help_answer' : 'message',
   });
 
   await touchActivity(db, serverMember.id);
   queueRecompute(serverMember.id);
 
-  void server;
-  void burst; // TODO: persist burst flag + penalty once recent-message history is queried
+  // §11 — a help reply that fell short of the substance bar is surfaced.
+  if (isHelpReply && !helpfulQualifies) {
+    await recordFlag(db, {
+      serverId: server.id,
+      flagType: 'fake_helpful',
+      involvedMemberIds: [serverMember.id],
+      evidence: { length: features.length, reason: 'below_help_substance_bar' },
+    });
+  }
+
+  // §11 — spam-burst + content-duplication run over stored history.
+  const penalized = await checkSpamBurst(server.id, serverMember.id, message.channelId);
+  const duplicated = await checkContentDuplication(server.id, serverMember.id, {
+    messageId: message.id,
+    content: message.content,
+  });
+  if (penalized && !duplicated) queueRecompute(serverMember.id);
+
+  // §4.6 — track engagement on the thread's starter contribution.
+  if (isThread) {
+    const starterAuthorId = await bumpThreadEngagement(db, message.channelId, serverMember.id);
+    if (starterAuthorId) queueRecompute(starterAuthorId);
+  }
 }

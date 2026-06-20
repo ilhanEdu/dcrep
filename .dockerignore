@@ -1,0 +1,17 @@
+node_modules
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+.turbo
+apps/web
+.git
+.env
+.env.*
+*.log
+**/*.tsbuildinfo
+dcRep (standalone).html
+dcRep_source_of_truth.pdf
+index.html
+script.js
+styles.css

@@ -13,6 +13,7 @@ import { VALIDATION } from '@dcrep/scoring';
 import {
   antiGamingFlags,
   auditLogs,
+  createNotification,
   db,
   penalties,
   recordEndorsement,
@@ -21,6 +22,7 @@ import {
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { contextFor, isMod, type Command } from './_shared.js';
 import { queueRecompute } from '../services/score-service.js';
+import { checkModEndorseAbuse } from '../services/anti-gaming-service.js';
 
 export const modCommand: Command = {
   data: new SlashCommandBuilder()
@@ -54,6 +56,11 @@ export const modCommand: Command = {
 
     if (sub === 'endorse') {
       const targetUser = interaction.options.getUser('user', true);
+      // §11 — mods can't self-endorse (always blocked, even for High Value).
+      if (targetUser.id === interaction.user.id) {
+        await interaction.reply({ content: '🚫 You can’t endorse yourself.', ephemeral: true });
+        return;
+      }
       const target = await resolveContext(db, guildInput(interaction.guild), userInput(targetUser));
       await recordEndorsement(db, {
         endorserServerMemberId: actor.serverMember.id,
@@ -70,7 +77,16 @@ export const modCommand: Command = {
         details: { reason: interaction.options.getString('reason') },
       });
       queueRecompute(target.serverMember.id);
+      await createNotification(db, {
+        serverMemberId: target.serverMember.id,
+        type: 'endorsement',
+        title: 'You received a High Value endorsement',
+        body: interaction.options.getString('reason') ?? undefined,
+        data: { from: actor.serverMember.id, type: 'mod_high_value' },
+      }).catch(() => {});
       await interaction.reply({ content: `✅ High Value endorsement given to **${targetUser.username}**.`, ephemeral: true });
+      // §11 — flag a mod repeatedly endorsing the same target.
+      await checkModEndorseAbuse(actor.server.id, actor.serverMember.id);
       return;
     }
 
@@ -96,6 +112,13 @@ export const modCommand: Command = {
         details: { amount, reason },
       });
       queueRecompute(target.serverMember.id);
+      await createNotification(db, {
+        serverMemberId: target.serverMember.id,
+        type: 'penalty',
+        title: `A −${amount} penalty was applied`,
+        body: reason,
+        data: { amount, by: actor.serverMember.id },
+      }).catch(() => {});
       await interaction.reply({ content: `⚖️ Applied a **−${amount}** penalty to **${targetUser.username}**.`, ephemeral: true });
       return;
     }

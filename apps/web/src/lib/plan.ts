@@ -1,0 +1,47 @@
+/**
+ * Plan enforcement (§6.7 / A2).
+ *
+ * Gating is controlled by the BILLING_ENABLED env flag. While it's unset/false
+ * (the default), every feature is unlocked and member caps are ignored — i.e.
+ * the product is free for everyone. Flip BILLING_ENABLED=true to enforce the
+ * PLAN_LIMITS tied to each server's subscription.
+ */
+
+import { PLAN_LIMITS } from '@dcrep/shared';
+import type { Plan, PlanLimits } from '@dcrep/shared';
+import { db, getSubscription } from '@dcrep/db';
+
+export function billingEnabled(): boolean {
+  return process.env.BILLING_ENABLED === 'true';
+}
+
+/** "Everything unlocked" limits used when billing is disabled. */
+const UNLIMITED: PlanLimits = {
+  plan: 'enterprise',
+  maxMembers: null,
+  customWeights: true,
+  antiGamingDashboard: true,
+  dataExport: true,
+  prioritySupport: true,
+  priceMonthlyUsd: 0,
+};
+
+export type PlanFeature = 'customWeights' | 'antiGamingDashboard' | 'dataExport';
+
+export interface PlanContext {
+  plan: Plan;
+  limits: PlanLimits;
+  enforced: boolean;
+}
+
+export async function getPlanContext(serverId: string): Promise<PlanContext> {
+  if (!billingEnabled()) return { plan: 'free', limits: UNLIMITED, enforced: false };
+  const sub = await getSubscription(db, serverId);
+  return { plan: sub.plan, limits: PLAN_LIMITS[sub.plan] ?? PLAN_LIMITS.free!, enforced: true };
+}
+
+/** Whether a server's plan includes a feature (always true when billing is off). */
+export async function hasFeature(serverId: string, feature: PlanFeature): Promise<boolean> {
+  const { limits } = await getPlanContext(serverId);
+  return Boolean(limits[feature]);
+}

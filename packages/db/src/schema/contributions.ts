@@ -5,6 +5,7 @@ import {
   jsonb,
   pgTable,
   real,
+  text,
   timestamp,
   uuid,
   varchar,
@@ -28,8 +29,13 @@ export const contributions = pgTable(
     channelDiscordId: snowflake('channel_discord_id').notNull(),
     channelType: channelTypeEnum('channel_type').notNull().default('general'),
     messageDiscordId: snowflake('message_discord_id').notNull(),
-    /** Normalized content hash for originality / duplicate detection. */
+    /** Normalized content hash for originality / exact-duplicate detection. */
     contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    /**
+     * Raw message text within the active window — used by content-duplication
+     * (cosine similarity) and anonymized by the retention worker (§7.4).
+     */
+    content: text('content'),
     /** Extracted features (length, code, links, structure, thread metadata). */
     features: jsonb('features').notNull().default({}),
     /** Per-contribution quality, 0–100. */

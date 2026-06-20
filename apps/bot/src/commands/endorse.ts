@@ -8,10 +8,15 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { and, eq, gte } from 'drizzle-orm';
 import { VALIDATION } from '@dcrep/scoring';
-import { db, endorsements, recordEndorsement, resolveContext } from '@dcrep/db';
+import { createNotification, db, endorsements, recordEndorsement, resolveContext } from '@dcrep/db';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { contextFor, type Command } from './_shared.js';
 import { queueRecompute } from '../services/score-service.js';
+import {
+  checkEndorsementIntegrity,
+  endorserOnRingCooldown,
+  screenEndorser,
+} from '../services/anti-gaming-service.js';
 
 export const endorseCommand: Command = {
   data: new SlashCommandBuilder()
@@ -56,6 +61,21 @@ export const endorseCommand: Command = {
       return;
     }
 
+    // §11 — members implicated in a recent endorsement ring are on cooldown.
+    if (await endorserOnRingCooldown(endorser.server.id, endorser.serverMember.id)) {
+      await interaction.reply({
+        content: '🚫 Your endorsements are temporarily on cooldown pending review of suspected endorsement-ring activity.',
+        ephemeral: true,
+      });
+      return;
+    }
+
+    // §11 — sybil screen: new / zero-contribution endorsers are down-weighted.
+    const sybilFlagged = await screenEndorser(
+      endorser.serverMember.id,
+      endorser.member.accountCreatedAt,
+    );
+
     const weight = VALIDATION.endorsementWeightByTier[endorser.serverMember.tier] ?? 0;
     await recordEndorsement(db, {
       endorserServerMemberId: endorser.serverMember.id,
@@ -63,12 +83,24 @@ export const endorseCommand: Command = {
       type: 'peer',
       weight,
       reason: interaction.options.getString('reason') ?? undefined,
+      sybilFlagged,
     });
     queueRecompute(target.serverMember.id);
+
+    await createNotification(db, {
+      serverMemberId: target.serverMember.id,
+      type: 'endorsement',
+      title: `${endorser.member.username} endorsed you`,
+      body: interaction.options.getString('reason') ?? undefined,
+      data: { from: endorser.serverMember.id, type: 'peer' },
+    }).catch(() => {});
 
     await interaction.reply({
       content: `✅ You endorsed **${targetUser.username}**.${weight === 0 ? ' (Your endorsement carries no weight yet — build your own reputation first.)' : ''}`,
       ephemeral: true,
     });
+
+    // §11 — scan for endorsement rings / sybil clusters after the fact.
+    await checkEndorsementIntegrity(endorser.server.id, target.serverMember.id);
   },
 };

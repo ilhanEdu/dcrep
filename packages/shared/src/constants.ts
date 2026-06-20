@@ -15,6 +15,13 @@ export const SCORE_MAX = 1000;
 /** Base (0–100) is multiplied by this to reach the 0–1000 final scale. */
 export const BASE_TO_SCORE = 10;
 
+/**
+ * Weight cap applied to an endorsement from a suspected sybil (new /
+ * zero-contribution account). Single source of truth shared by the anti-gaming
+ * detector and the score recompute (which applies it). See plan §11.
+ */
+export const SYBIL_SUSPECT_WEIGHT = 0.2;
+
 // ─── Default tier ladder (configurable per server within bounds) ──
 export const DEFAULT_TIERS: readonly TierDefinition[] = [
   { tier: 'observer', level: 0, label: 'Observer', minScore: 0, color: '#8b8d98' },

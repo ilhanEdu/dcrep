@@ -21,6 +21,8 @@ export const endorsements = pgTable(
     reason: text('reason'),
     weight: real('weight').notNull().default(0),
     type: endorsementTypeEnum('type').notNull().default('peer'),
+    /** Endorser flagged as a likely sybil (new / zero-contribution account). */
+    sybilFlagged: boolean('sybil_flagged').notNull().default(false),
     voided: boolean('voided').notNull().default(false),
     ...timestamps,
   },

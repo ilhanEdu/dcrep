@@ -3,4 +3,8 @@ export * from './contributions';
 export * from './reactions';
 export * from './recompute';
 export * from './leaderboard';
+export * from './profile';
 export * from './archetype-signals';
+export * from './anti-gaming';
+export * from './web';
+export * from './recompute-queue';

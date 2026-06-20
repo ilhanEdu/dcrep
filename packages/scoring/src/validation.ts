@@ -18,6 +18,8 @@ export interface ValidationSignals {
   reactionWeightOverrides?: (number | null)[];
   /** Endorser tiers for counted peer endorsements (already capped/deduped). */
   peerEndorserTiers: Tier[];
+  /** Per-endorsement weight overrides (e.g. sybil-flagged → 0.2). Aligns by index. */
+  peerEndorserWeightOverrides?: (number | null)[];
   /** Count of mod "High Value" endorsements received. */
   modHighValueCount: number;
   /** Contributions that sparked discussion (>= N distinct repliers). */
@@ -36,9 +38,10 @@ export function rawValidationPoints(s: ValidationSignals): number {
     points += override ?? v.reactionWeightByTier[tier] ?? 0;
   });
 
-  for (const tier of s.peerEndorserTiers) {
-    points += v.endorsementWeightByTier[tier] ?? 0;
-  }
+  s.peerEndorserTiers.forEach((tier, i) => {
+    const override = s.peerEndorserWeightOverrides?.[i];
+    points += override ?? v.endorsementWeightByTier[tier] ?? 0;
+  });
 
   points += s.modHighValueCount * v.modHighValueBonus;
   points += s.sparkedDiscussionCount * v.sparkedDiscussionBonus;

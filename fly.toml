@@ -1,0 +1,15 @@
+# Fly.io config for the dcRep Discord bot (always-on worker, no public ports).
+# Deploy:  fly launch --no-deploy   then   fly secrets set ...   then   fly deploy
+app = "dcrep-bot"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+# The bot is a Gateway client (outbound only) — no HTTP service/ports.
+[processes]
+  app = "npm --workspace @dcrep/bot run start"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

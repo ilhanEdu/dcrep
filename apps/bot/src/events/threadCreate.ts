@@ -1,15 +1,25 @@
 /**
- * Event: threadCreate (§4.6) — track thread engagement. The "sparked
- * discussion" and "thread reach" bonuses are derived from reply/replier counts
- * stored on the originating contribution's features; a worker updates those as
- * the thread grows. This handler ensures the starter message is tracked.
+ * Event: threadCreate (§4.6).
+ *
+ * When a thread is started from a message, that message is the thread's
+ * "starter" and its id equals the thread id. The "sparked discussion" (>= 3
+ * distinct repliers) and "thread reach" (>= 10 replies) bonuses accrue on the
+ * starter contribution as replies arrive — see `bumpThreadEngagement`, called
+ * from messageCreate for every message posted inside the thread.
+ *
+ * Nothing is counted at creation time (no replies yet); this handler just
+ * recomputes the starter's author when the thread maps to a tracked
+ * contribution, so the thread is reflected promptly.
  */
 
 import type { ThreadChannel } from 'discord.js';
+import { db, getContributionByMessage } from '@dcrep/db';
+import { queueRecompute } from '../services/score-service.js';
 
 export async function onThreadCreate(thread: ThreadChannel): Promise<void> {
-  // TODO (§4.6): link the thread to its starter contribution and begin
-  // accumulating distinctRepliers / threadReplies for the validation bonuses.
+  const starter = await getContributionByMessage(db, thread.id);
+  if (starter) queueRecompute(starter.serverMemberId);
+
   if (process.env.NODE_ENV !== 'production') {
     console.debug(`[thread] created: ${thread.name} (${thread.id})`);
   }

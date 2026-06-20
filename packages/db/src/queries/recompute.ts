@@ -5,9 +5,10 @@
  * returns before/after so callers can sync roles and notify.
  */
 
-import { and, eq, gte } from 'drizzle-orm';
+import { and, desc, eq, gte } from 'drizzle-orm';
 import {
   CONSISTENCY,
+  VALIDATION,
   aggregateImpact,
   aggregateQuality,
   aggregateValidation,
@@ -16,7 +17,7 @@ import {
   computeConsistency,
   tierLevel,
 } from '@dcrep/scoring';
-import { dayKey } from '@dcrep/shared';
+import { dayKey, SYBIL_SUSPECT_WEIGHT } from '@dcrep/shared';
 import type { ContributionFeatures, Tier } from '@dcrep/shared';
 import type { Database } from '../client';
 import {
@@ -25,6 +26,7 @@ import {
   endorsements,
   penalties,
   reactions,
+  scoreEvents,
   scoreHistory,
   serverMembers,
 } from '../schema/index';
@@ -104,6 +106,7 @@ export async function recomputeMemberScore(
       type: endorsements.type,
       endorserId: endorsements.endorserServerMemberId,
       endorserTier: serverMembers.tier,
+      sybilFlagged: endorsements.sybilFlagged,
       at: endorsements.createdAt,
     })
     .from(endorsements)
@@ -118,10 +121,22 @@ export async function recomputeMemberScore(
 
   const peerRaw = endRows.filter((e) => e.type === 'peer');
   const cappedPeer = capEndorsements(
-    peerRaw.map((e) => ({ endorserId: e.endorserId, at: e.at, tier: e.endorserTier })),
+    peerRaw.map((e) => ({
+      endorserId: e.endorserId,
+      at: e.at,
+      tier: e.endorserTier,
+      sybilFlagged: e.sybilFlagged,
+    })),
     now,
   );
   const peerEndorserTiers = cappedPeer.map((e) => e.tier);
+  // Sybil-flagged endorsements are capped at SYBIL.suspectWeight (mirrors the
+  // reaction-trading weight override above).
+  const peerEndorserWeightOverrides = cappedPeer.map((e) =>
+    e.sybilFlagged
+      ? Math.min(VALIDATION.endorsementWeightByTier[e.tier] ?? 0, SYBIL_SUSPECT_WEIGHT)
+      : null,
+  );
   const modHighValueCount = endRows.filter((e) => e.type === 'mod_high_value').length;
 
   // Discussion / reach bonuses from stored features.
@@ -137,6 +152,7 @@ export async function recomputeMemberScore(
     reactionTiers,
     reactionWeightOverrides,
     peerEndorserTiers,
+    peerEndorserWeightOverrides,
     modHighValueCount,
     sparkedDiscussionCount,
     threadReachCount,
@@ -178,6 +194,43 @@ export async function recomputeMemberScore(
   const previous = { score: member.score, tier: member.tier };
   const highestTier =
     tierLevel(result.tier) > tierLevel(member.highestTier) ? result.tier : member.highestTier;
+
+  // ── Score-events ledger (A4) — append the net change attributed to the
+  // component that moved most since the last snapshot, so the admin activity
+  // feed reflects real, sourced events.
+  const [prevSnap] = await db
+    .select({
+      q: scoreHistory.qScore,
+      v: scoreHistory.vScore,
+      i: scoreHistory.iScore,
+      c: scoreHistory.cScore,
+      penalties: scoreHistory.penalties,
+      total: scoreHistory.totalScore,
+    })
+    .from(scoreHistory)
+    .where(eq(scoreHistory.serverMemberId, serverMemberId))
+    .orderBy(desc(scoreHistory.date))
+    .limit(1);
+
+  const totalDelta = result.score - (prevSnap?.total ?? 0);
+  if (Math.abs(totalDelta) >= 1) {
+    const componentDeltas: Record<'Q' | 'V' | 'I' | 'C' | 'penalty', number> = {
+      Q: q - (prevSnap?.q ?? 0),
+      V: v - (prevSnap?.v ?? 0),
+      I: i - (prevSnap?.i ?? 0),
+      C: consistency.score - (prevSnap?.c ?? 0),
+      penalty: penaltyPoints - (prevSnap?.penalties ?? 0),
+    };
+    const dominant = (Object.entries(componentDeltas).sort(
+      (a, b) => Math.abs(b[1]) - Math.abs(a[1]),
+    )[0]?.[0] ?? 'Q') as 'Q' | 'V' | 'I' | 'C' | 'penalty';
+    await db.insert(scoreEvents).values({
+      serverMemberId,
+      component: dominant,
+      delta: totalDelta,
+      reason: 'recompute',
+    });
+  }
 
   await db
     .update(serverMembers)

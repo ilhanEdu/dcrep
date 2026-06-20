@@ -13,6 +13,7 @@ import {
   getContributionByMessage,
   isDuplicateForMember,
   rescoreContribution,
+  updateContributionText,
 } from '@dcrep/db';
 import { extractFeatures } from '../lib/feature-extract.js';
 import { resolveChannelType } from '../lib/channel.js';
@@ -31,8 +32,13 @@ export async function onMessageUpdate(
   const contribution = await getContributionByMessage(db, message.id);
   if (!contribution) return;
 
+  const hash = contentHash(message.content);
   const withinWindow = Date.now() - contribution.scoredAt.getTime() <= EDIT_WINDOW_MS;
-  if (!withinWindow) return; // §4.3 — no quality re-score beyond the window
+  if (!withinWindow) {
+    // §4.3 — beyond the window, keep stored text current but don't re-score.
+    await updateContributionText(db, message.id, message.content, hash);
+    return;
+  }
 
   const channelType = await resolveChannelType(message);
   const features = extractFeatures({
@@ -40,7 +46,6 @@ export async function onMessageUpdate(
     isThreadReply: message.channel.isThread(),
     mentionsCount: message.mentions.users.size,
   });
-  const hash = contentHash(message.content);
   const isDuplicate = await isDuplicateForMember(
     db,
     contribution.serverMemberId,
@@ -49,6 +54,6 @@ export async function onMessageUpdate(
   );
   const quality = scoreContributionQuality({ content: message.content, channelType, features, isDuplicate });
 
-  await rescoreContribution(db, message.id, quality, features, hash);
+  await rescoreContribution(db, message.id, quality, features, hash, message.content);
   queueRecompute(contribution.serverMemberId);
 }

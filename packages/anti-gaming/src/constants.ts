@@ -1,5 +1,7 @@
 /** Anti-gaming detection thresholds (server defaults, mostly per spec §11). */
 
+import { SYBIL_SUSPECT_WEIGHT } from '@dcrep/shared';
+
 export const REACTION_TRADING = {
   /** Mutual reactions between a pair within the window to flag. */
   minMutual: 5,
@@ -22,7 +24,7 @@ export const SYBIL = {
   /** Accounts younger than this (days) are treated as suspect endorsers. */
   newAccountDays: 14,
   /** Weight applied to endorsements from new / zero-contribution accounts. */
-  suspectWeight: 0.2,
+  suspectWeight: SYBIL_SUSPECT_WEIGHT,
   /** Number of new accounts endorsing the same target to flag a ring. */
   minNewEndorsersSameTarget: 3,
 } as const;

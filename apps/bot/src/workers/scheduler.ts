@@ -1,29 +1,43 @@
 /**
  * Lightweight scheduler (§4.13).
  *
- * A single daily tick drives all periodic jobs. Decay + DM-summary run every
- * tick; the archetype recompute is gated to ~monthly via elapsed tracking.
- * (setInterval maxes out at ~24.8 days, so a multi-week interval can't be a raw
- * timer — hence the daily tick + gate.)
+ * A daily tick drives decay, DM summaries, cleanup/retention, and (gated) the
+ * weekly digest + monthly archetype recompute. A separate fast tick handles the
+ * setup welcome poll so it feels responsive after the web setup wizard.
+ * (setInterval maxes out at ~24.8 days, so long intervals use a daily tick + gate.)
  */
 
 import type { Client } from 'discord.js';
+import { db, recomputeQueueDepth } from '@dcrep/db';
 import { runDecay } from './decay-worker.js';
 import { runArchetypes } from './archetype-worker.js';
+import { runCleanup } from './cleanup-worker.js';
+import { runWeeklyDigest, runWelcomePoll } from './digest-worker.js';
 import { flushDailySummaries } from '../utils/dm-notifier.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 const ARCHETYPE_INTERVAL_MS = 30 * DAY_MS;
+const DIGEST_INTERVAL_MS = 7 * DAY_MS;
+const WELCOME_POLL_MS = 60_000;
+const HEARTBEAT_MS = 15 * 60_000;
 
 let dailyTimer: NodeJS.Timeout | null = null;
+let welcomeTimer: NodeJS.Timeout | null = null;
+let heartbeatTimer: NodeJS.Timeout | null = null;
 let lastArchetypeRun = 0;
+let lastDigestRun = 0;
 
 async function dailyTick(client: Client): Promise<void> {
   await safe('decay', () => runDecay());
+  await safe('cleanup', () => runCleanup());
   await safe('dm-summary', async () => {
     await flushDailySummaries(client);
     return 'flushed';
   });
+  if (Date.now() - lastDigestRun >= DIGEST_INTERVAL_MS) {
+    lastDigestRun = Date.now();
+    await safe('weekly-digest', () => runWeeklyDigest(client));
+  }
   if (Date.now() - lastArchetypeRun >= ARCHETYPE_INTERVAL_MS) {
     lastArchetypeRun = Date.now();
     await safe('archetypes', () => runArchetypes());
@@ -40,12 +54,31 @@ async function safe(label: string, fn: () => Promise<unknown>): Promise<void> {
 }
 
 export function startScheduler(client: Client): void {
-  lastArchetypeRun = Date.now(); // don't run archetypes immediately on boot
+  // Don't run the weekly/monthly jobs immediately on boot.
+  lastArchetypeRun = Date.now();
+  lastDigestRun = Date.now();
   dailyTimer = setInterval(() => void dailyTick(client), DAY_MS);
-  console.log('[scheduler] started (daily tick; archetypes ~monthly)');
+  welcomeTimer = setInterval(() => void safe('welcome', () => runWelcomePoll(client)), WELCOME_POLL_MS);
+  heartbeatTimer = setInterval(() => void heartbeat(client), HEARTBEAT_MS);
+  console.log('[scheduler] started (daily tick; weekly digest; archetypes ~monthly; welcome poll 60s; heartbeat 15m)');
+}
+
+async function heartbeat(client: Client): Promise<void> {
+  // §7.9 — periodic liveness + queue-depth signal for monitoring.
+  let depth = -1;
+  try {
+    depth = await recomputeQueueDepth(db);
+  } catch {
+    /* db unreachable — still log liveness */
+  }
+  console.log(`[heartbeat] alive · guilds=${client.guilds.cache.size} · recompute_queue=${depth}`);
 }
 
 export function stopScheduler(): void {
   if (dailyTimer) clearInterval(dailyTimer);
+  if (welcomeTimer) clearInterval(welcomeTimer);
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
   dailyTimer = null;
+  welcomeTimer = null;
+  heartbeatTimer = null;
 }

@@ -2,7 +2,7 @@
  * Leaderboard + profile read queries (used by bot commands and the web app).
  */
 
-import { and, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 import type { Tier } from '@dcrep/shared';
 import type { Database } from '../client';
 import {
@@ -11,6 +11,7 @@ import {
   endorsements,
   members,
   scoreHistory,
+  servers,
   serverMembers,
 } from '../schema/index';
 
@@ -20,7 +21,12 @@ export type LeaderboardType =
   | 'researchers'
   | 'most_endorsed'
   | 'rising'
-  | 'legends';
+  | 'legends'
+  | 'past_pillars';
+
+/** Tiers that count as "high standing" for the Legends / Past Pillars boards. */
+const HIGH_TIERS: Tier[] = ['veteran', 'expert', 'legend'];
+const INACTIVE_DAYS = 30;
 
 export interface LeaderboardRow {
   serverMemberId: string;
@@ -39,6 +45,9 @@ export async function getLeaderboard(
   type: LeaderboardType = 'top',
   limit = 10,
 ): Promise<LeaderboardRow[]> {
+  const visible = and(eq(serverMembers.serverId, serverId), eq(serverMembers.optedOut, false));
+
+  // Most Endorsed — rank by count of endorsements received.
   if (type === 'most_endorsed') {
     const rows = await db
       .select({
@@ -59,11 +68,73 @@ export async function getLeaderboard(
           eq(endorsements.voided, false),
         ),
       )
-      .where(and(eq(serverMembers.serverId, serverId), eq(serverMembers.optedOut, false)))
+      .where(visible)
       .groupBy(serverMembers.id, members.discordUserId, members.username, members.avatar)
       .orderBy(desc(sql`endorsements`))
       .limit(limit);
     return rows.map((r, idx) => ({ ...r, rank: idx + 1 }));
+  }
+
+  // Helpers / Researchers — filter by computed archetype (primary or secondary).
+  if (type === 'helpers' || type === 'researchers') {
+    const archetype = type === 'helpers' ? 'helper' : 'researcher';
+    const rows = await db
+      .select({
+        serverMemberId: serverMembers.id,
+        discordUserId: members.discordUserId,
+        username: members.username,
+        avatar: members.avatar,
+        score: serverMembers.score,
+        tier: serverMembers.tier,
+      })
+      .from(serverMembers)
+      .innerJoin(members, eq(serverMembers.memberId, members.id))
+      .innerJoin(archetypes, eq(archetypes.serverMemberId, serverMembers.id))
+      .where(
+        and(
+          visible,
+          sql`(${archetypes.primaryArchetype} = ${archetype} OR ${archetypes.secondaryArchetypes} @> ${JSON.stringify([archetype])}::jsonb)`,
+        ),
+      )
+      .orderBy(desc(serverMembers.score))
+      .limit(limit);
+    return rows.map((r, idx) => ({ ...r, rank: idx + 1 }));
+  }
+
+  // Rising Stars — largest positive 30-day score gain.
+  if (type === 'rising') {
+    const oldest = sql<number>`(
+      select sh.total_score from score_history sh
+      where sh.server_member_id = ${serverMembers.id}
+        and sh.date >= current_date - interval '30 days'
+      order by sh.date asc limit 1
+    )`;
+    const rows = await db
+      .select({
+        serverMemberId: serverMembers.id,
+        discordUserId: members.discordUserId,
+        username: members.username,
+        avatar: members.avatar,
+        score: serverMembers.score,
+        tier: serverMembers.tier,
+        delta: sql<number>`(${serverMembers.score} - coalesce(${oldest}, ${serverMembers.score}))`.as('delta'),
+      })
+      .from(serverMembers)
+      .innerJoin(members, eq(serverMembers.memberId, members.id))
+      .where(visible)
+      .orderBy(desc(sql`delta`))
+      .limit(limit);
+    return rows.map((r, idx) => ({ ...r, rank: idx + 1 }));
+  }
+
+  // Legends — all-time high standing (ever reached a top tier).
+  // Past Pillars — former high-standing members now inactive.
+  let where = visible;
+  if (type === 'legends') {
+    where = and(visible, inArray(serverMembers.highestTier, HIGH_TIERS))!;
+  } else if (type === 'past_pillars') {
+    const cutoff = new Date(Date.now() - INACTIVE_DAYS * 86_400_000);
+    where = and(visible, inArray(serverMembers.highestTier, HIGH_TIERS), lt(serverMembers.lastActive, cutoff))!;
   }
 
   const rows = await db
@@ -77,11 +148,41 @@ export async function getLeaderboard(
     })
     .from(serverMembers)
     .innerJoin(members, eq(serverMembers.memberId, members.id))
-    .where(and(eq(serverMembers.serverId, serverId), eq(serverMembers.optedOut, false)))
+    .where(where)
     .orderBy(desc(serverMembers.score))
     .limit(limit);
 
   return rows.map((r, idx) => ({ ...r, rank: idx + 1 }));
+}
+
+export interface ServerSummary {
+  id: string;
+  discordGuildId: string;
+  name: string;
+  icon: string | null;
+  leaderboardPublic: boolean;
+  setupComplete: boolean;
+}
+
+/** Look up a server by its internal id or Discord guild id. */
+export async function getServer(
+  db: Database,
+  idOrGuildId: string,
+): Promise<ServerSummary | null> {
+  const isUuid = /^[0-9a-f]{8}-/.test(idOrGuildId);
+  const [row] = await db
+    .select({
+      id: servers.id,
+      discordGuildId: servers.discordGuildId,
+      name: servers.name,
+      icon: servers.icon,
+      leaderboardPublic: servers.leaderboardPublic,
+      setupComplete: servers.setupComplete,
+    })
+    .from(servers)
+    .where(isUuid ? eq(servers.id, idOrGuildId) : eq(servers.discordGuildId, idOrGuildId))
+    .limit(1);
+  return row ?? null;
 }
 
 /** A member's rank within their server (1-based), ignoring opted-out members. */

@@ -12,3 +12,4 @@ export * from './config';
 export * from './audit-logs';
 export * from './billing';
 export * from './notifications';
+export * from './queue';

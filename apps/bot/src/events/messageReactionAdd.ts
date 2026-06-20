@@ -1,7 +1,7 @@
 /**
  * Event: messageReactionAdd (§4.4) — record a reaction weighted by the
- * reactor's tier, then recompute the contribution author's score.
- * (Reaction-trading detection runs in a worker over the reaction log.)
+ * reactor's tier, recompute the contribution author's score, then run
+ * reaction-trading detection over the reactor↔author pair.
  */
 
 import type { MessageReaction, PartialMessageReaction, PartialUser, User } from 'discord.js';
@@ -9,6 +9,7 @@ import { VALIDATION } from '@dcrep/scoring';
 import { db, recordReaction, resolveContext } from '@dcrep/db';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { queueRecompute } from '../services/score-service.js';
+import { checkReactionTrading } from '../services/anti-gaming-service.js';
 
 export async function onMessageReactionAdd(
   reaction: MessageReaction | PartialMessageReaction,
@@ -20,7 +21,11 @@ export async function onMessageReactionAdd(
   const reactor = user.partial ? await user.fetch().catch(() => null) : user;
   if (!reactor) return;
 
-  const { serverMember } = await resolveContext(db, guildInput(full.message.guild), userInput(reactor));
+  const { server, serverMember } = await resolveContext(
+    db,
+    guildInput(full.message.guild),
+    userInput(reactor),
+  );
   if (serverMember.optedOut) return;
 
   const weight = VALIDATION.reactionWeightByTier[serverMember.tier] ?? 0;
@@ -31,5 +36,9 @@ export async function onMessageReactionAdd(
     reactorTier: serverMember.tier,
     weight,
   });
-  if (authorId) queueRecompute(authorId);
+  if (authorId) {
+    queueRecompute(authorId);
+    // §4.4 — reaction-trading detection over the reactor↔author pair.
+    await checkReactionTrading(server.id, serverMember.id, authorId);
+  }
 }

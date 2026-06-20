@@ -76,6 +76,8 @@ export interface RecordEndorsementInput {
   weight: number;
   reason?: string;
   contributionId?: string;
+  /** Set when the endorser is a likely sybil (new / zero-contribution account). */
+  sybilFlagged?: boolean;
 }
 
 export async function recordEndorsement(
@@ -89,5 +91,6 @@ export async function recordEndorsement(
     weight: input.weight,
     reason: input.reason ?? null,
     contributionId: input.contributionId ?? null,
+    sybilFlagged: input.sybilFlagged ?? false,
   });
 }
