@@ -18,7 +18,7 @@ import {
   touchActivity,
 } from '@dcrep/db';
 import { extractFeatures } from '../lib/feature-extract.js';
-import { resolveChannelType } from '../lib/channel.js';
+import { resolveChannel } from '../lib/channel.js';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { queueRecompute } from '../services/score-service.js';
 
@@ -60,17 +60,18 @@ async function scoreHistoricalMessage(message: Message): Promise<boolean> {
   // Skip if already recorded (idempotent re-runs).
   if (await getContributionByMessage(db, message.id)) return false;
 
-  const { serverMember } = await resolveContext(db, guildInput(message.guild), userInput(message.author));
+  const { server, serverMember } = await resolveContext(db, guildInput(message.guild), userInput(message.author));
   if (serverMember.optedOut) return false;
 
-  const channelType = await resolveChannelType(message);
+  const { type: channelType, weight: channelWeight } = await resolveChannel(server.id, message);
   if (channelType === 'excluded') return false;
 
   const isThread = message.channel.isThread();
   const features = extractFeatures({ content: message.content, isThreadReply: isThread, mentionsCount: message.mentions.users.size });
   const hash = contentHash(message.content);
   const isDuplicate = await isDuplicateForMember(db, serverMember.id, hash, QUALITY.originalityWindowHours);
-  const quality = scoreContributionQuality({ content: message.content, channelType, features, isDuplicate });
+  let quality = scoreContributionQuality({ content: message.content, channelType, features, isDuplicate });
+  if (channelWeight !== 1) quality = Math.round(quality * channelWeight);
 
   await recordContribution(db, {
     serverMemberId: serverMember.id,

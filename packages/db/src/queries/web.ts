@@ -377,6 +377,29 @@ export async function getServerConfig(db: Database, serverId: string): Promise<S
   };
 }
 
+/**
+ * The admin-assigned type + optional weight override for a single channel.
+ * Used by the bot's scoring path so setup-wizard channel config actually
+ * takes effect (channel-type assignment, exclusion, per-channel multiplier).
+ */
+export async function getChannelConfig(
+  db: Database,
+  serverId: string,
+  channelDiscordId: string,
+): Promise<{ channelType: ChannelConfig['channelType']; customWeight: number | null } | null> {
+  const [row] = await db
+    .select({ channelType: channelConfigs.channelType, customWeight: channelConfigs.customWeight })
+    .from(channelConfigs)
+    .where(
+      and(
+        eq(channelConfigs.serverId, serverId),
+        eq(channelConfigs.channelDiscordId, channelDiscordId),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
 export interface SaveConfigInput {
   weights?: { Q: number; V: number; I: number; C: number };
   decayPerDay?: number;

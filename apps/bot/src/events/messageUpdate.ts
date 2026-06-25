@@ -13,10 +13,12 @@ import {
   getContributionByMessage,
   isDuplicateForMember,
   rescoreContribution,
+  resolveServer,
   updateContributionText,
 } from '@dcrep/db';
 import { extractFeatures } from '../lib/feature-extract.js';
-import { resolveChannelType } from '../lib/channel.js';
+import { resolveChannel } from '../lib/channel.js';
+import { guildInput } from '../lib/discord-map.js';
 import { queueRecompute } from '../services/score-service.js';
 
 const EDIT_WINDOW_MS = 5 * 60_000;
@@ -40,7 +42,8 @@ export async function onMessageUpdate(
     return;
   }
 
-  const channelType = await resolveChannelType(message);
+  const server = await resolveServer(db, guildInput(message.guild));
+  const { type: channelType, weight: channelWeight } = await resolveChannel(server.id, message);
   const features = extractFeatures({
     content: message.content,
     isThreadReply: message.channel.isThread(),
@@ -52,7 +55,8 @@ export async function onMessageUpdate(
     hash,
     QUALITY.originalityWindowHours,
   );
-  const quality = scoreContributionQuality({ content: message.content, channelType, features, isDuplicate });
+  let quality = scoreContributionQuality({ content: message.content, channelType, features, isDuplicate });
+  if (channelWeight !== 1) quality = Math.round(quality * channelWeight);
 
   await rescoreContribution(db, message.id, quality, features, hash, message.content);
   queueRecompute(contribution.serverMemberId);

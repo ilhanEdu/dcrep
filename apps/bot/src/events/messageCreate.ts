@@ -22,7 +22,7 @@ import {
   touchActivity,
 } from '@dcrep/db';
 import { extractFeatures } from '../lib/feature-extract.js';
-import { resolveChannelType } from '../lib/channel.js';
+import { resolveChannel } from '../lib/channel.js';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { queueRecompute } from '../services/score-service.js';
 import { checkContentDuplication, checkSpamBurst } from '../services/anti-gaming-service.js';
@@ -41,7 +41,7 @@ export async function onMessageCreate(message: Message): Promise<void> {
   if (!server.setupComplete) return; // §16 #11 — scoring paused until setup is done
   if (serverMember.optedOut) return; // §privacy — opted-out members aren't scored
 
-  const channelType = await resolveChannelType(message);
+  const { type: channelType, weight: channelWeight } = await resolveChannel(server.id, message);
   if (channelType === 'excluded') return;
 
   const isThread = message.channel.isThread();
@@ -85,6 +85,9 @@ export async function onMessageCreate(message: Message): Promise<void> {
   const priorToday = await channelMessageCount24h(db, serverMember.id, message.channelId);
   const floodFactor = floodingMultiplier(priorToday);
   if (floodFactor < 1) quality = round(quality * floodFactor);
+
+  // Admin-configured per-channel weight override (default 1).
+  if (channelWeight !== 1) quality = round(quality * channelWeight);
 
   await recordContribution(db, {
     serverMemberId: serverMember.id,

@@ -1,11 +1,17 @@
 /**
- * Resolve a Discord channel to its configured dcRep ChannelType.
- * Reads `channel_configs` for the server; falls back to a name heuristic, then
- * 'general'. (DB lookup is a TODO until the bot has a live connection.)
+ * Resolve a Discord channel to its dcRep ChannelType + scoring weight.
+ *
+ * Order of precedence:
+ *   1. Admin-assigned `channel_configs` row (set in the setup wizard / admin
+ *      config) — this is authoritative, and is the only way to mark a channel
+ *      `excluded` or apply a per-channel weight override.
+ *   2. Channel-name heuristic (sensible default for unconfigured channels).
+ *   3. 'general'.
  */
 
 import type { ChannelType } from '@dcrep/shared';
 import type { Message } from 'discord.js';
+import { db, getChannelConfig } from '@dcrep/db';
 
 const NAME_HINTS: [RegExp, ChannelType][] = [
   [/help|support|questions|q-?a/i, 'help'],
@@ -16,11 +22,33 @@ const NAME_HINTS: [RegExp, ChannelType][] = [
   [/spam|off-?topic|memes|shitpost/i, 'burst_allowed'],
 ];
 
-export async function resolveChannelType(message: Message): Promise<ChannelType> {
-  // TODO: look up channel_configs by (serverId, channelDiscordId) first.
+function heuristicType(message: Message): ChannelType {
   const name = 'name' in message.channel ? (message.channel.name ?? '') : '';
   for (const [re, type] of NAME_HINTS) {
     if (re.test(name)) return type;
   }
   return 'general';
+}
+
+/**
+ * Resolve a channel's type + scoring weight for the given dcRep server.
+ * `weight` is the admin-configured multiplier (default 1).
+ */
+export async function resolveChannel(
+  serverId: string,
+  message: Message,
+): Promise<{ type: ChannelType; weight: number }> {
+  const configured = await getChannelConfig(db, serverId, message.channelId).catch(() => null);
+  if (configured) {
+    return { type: configured.channelType, weight: configured.customWeight ?? 1 };
+  }
+  return { type: heuristicType(message), weight: 1 };
+}
+
+/** Convenience for callers that only need the type. */
+export async function resolveChannelType(
+  serverId: string,
+  message: Message,
+): Promise<ChannelType> {
+  return (await resolveChannel(serverId, message)).type;
 }
