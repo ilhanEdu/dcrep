@@ -45,20 +45,20 @@ export const modCommand: Command = {
     )
     .addSubcommand((s) => s.setName('review').setDescription('List pending anti-gaming flags')),
   async execute(interaction) {
-    if (!interaction.guild) return;
+    if (!interaction.guild) { await interaction.editReply({ content: 'Use this in a server.' }); return; }
     if (!isMod(interaction)) {
-      await interaction.reply({ content: '🚫 Moderator permission required.', ephemeral: true });
+      await interaction.editReply({ content: '🚫 Moderator permission required.' });
       return;
     }
     const actor = await contextFor(interaction);
-    if (!actor) return;
+    if (!actor) { await interaction.editReply({ content: 'Use this in a server.' }); return; }
     const sub = interaction.options.getSubcommand();
 
     if (sub === 'endorse') {
       const targetUser = interaction.options.getUser('user', true);
       // §11 — mods can't self-endorse (always blocked, even for High Value).
       if (targetUser.id === interaction.user.id) {
-        await interaction.reply({ content: '🚫 You can’t endorse yourself.', ephemeral: true });
+        await interaction.editReply({ content: '🚫 You can’t endorse yourself.' });
         return;
       }
       const target = await resolveContext(db, guildInput(interaction.guild), userInput(targetUser));
@@ -84,7 +84,7 @@ export const modCommand: Command = {
         body: interaction.options.getString('reason') ?? undefined,
         data: { from: actor.serverMember.id, type: 'mod_high_value' },
       }).catch(() => {});
-      await interaction.reply({ content: `✅ High Value endorsement given to **${targetUser.username}**.`, ephemeral: true });
+      await interaction.editReply({ content: `✅ High Value endorsement given to **${targetUser.username}**.` });
       // §11 — flag a mod repeatedly endorsing the same target.
       await checkModEndorseAbuse(actor.server.id, actor.serverMember.id);
       return;
@@ -119,7 +119,7 @@ export const modCommand: Command = {
         body: reason,
         data: { amount, by: actor.serverMember.id },
       }).catch(() => {});
-      await interaction.reply({ content: `⚖️ Applied a **−${amount}** penalty to **${targetUser.username}**.`, ephemeral: true });
+      await interaction.editReply({ content: `⚖️ Applied a **−${amount}** penalty to **${targetUser.username}**.` });
       return;
     }
 
@@ -141,6 +141,6 @@ export const modCommand: Command = {
               .join('\n'),
       )
       .setFooter({ text: 'Review and resolve flags in the web dashboard.' });
-    await interaction.reply({ embeds: [embed], ephemeral: true });
+    await interaction.editReply({ embeds: [embed] });
   },
 };

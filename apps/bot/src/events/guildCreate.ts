@@ -1,22 +1,19 @@
 /**
- * Event: guildCreate (§6.5) — dcRep was added to a server. Ensure the server
- * row exists and kick off a best-effort 30-day history backfill.
+ * Event: guildCreate — dcRep was added to a server. Register the server row so
+ * it appears in the admin/setup flow. The 30-day history backfill runs *after*
+ * the admin completes setup (see runBackfillPoll), not here — scoring is paused
+ * until setup is done (§16 #11).
  */
 
-import type { Client, Guild } from 'discord.js';
+import type { Guild } from 'discord.js';
 import { db, resolveServer } from '@dcrep/db';
 import { guildInput } from '../lib/discord-map.js';
-import { runBackfill } from '../workers/backfill.js';
 
-export function onGuildCreate(client: Client) {
-  return async (guild: Guild): Promise<void> => {
-    try {
-      await resolveServer(db, guildInput(guild));
-      console.log(`[guild] joined ${guild.name} (${guild.id}) — starting backfill`);
-      const result = await runBackfill(client, guild);
-      console.log(`[guild] backfill complete for ${guild.id}:`, result);
-    } catch (err) {
-      console.error(`[guild] backfill failed for ${guild.id}:`, err);
-    }
-  };
+export async function onGuildCreate(guild: Guild): Promise<void> {
+  try {
+    await resolveServer(db, guildInput(guild));
+    console.log(`[guild] joined ${guild.name} (${guild.id}) — awaiting setup`);
+  } catch (err) {
+    console.error(`[guild] register failed for ${guild.id}:`, err);
+  }
 }

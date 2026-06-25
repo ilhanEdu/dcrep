@@ -18,6 +18,8 @@ export interface Command {
     | SlashCommandOptionsOnlyBuilder
     | SlashCommandSubcommandsOnlyBuilder
     | Omit<SlashCommandBuilder, 'addSubcommand' | 'addSubcommandGroup'>;
+  /** Whether the deferred reply is private. Defaults to true (ephemeral). */
+  ephemeral?: boolean;
   execute(interaction: ChatInputCommandInteraction): Promise<void>;
 }
 

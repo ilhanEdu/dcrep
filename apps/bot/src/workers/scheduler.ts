@@ -12,7 +12,7 @@ import { db, recomputeQueueDepth } from '@dcrep/db';
 import { runDecay } from './decay-worker.js';
 import { runArchetypes } from './archetype-worker.js';
 import { runCleanup } from './cleanup-worker.js';
-import { runWeeklyDigest, runWelcomePoll } from './digest-worker.js';
+import { runBackfillPoll, runWeeklyDigest, runWelcomePoll } from './digest-worker.js';
 import { flushDailySummaries } from '../utils/dm-notifier.js';
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -58,7 +58,10 @@ export function startScheduler(client: Client): void {
   lastArchetypeRun = Date.now();
   lastDigestRun = Date.now();
   dailyTimer = setInterval(() => void dailyTick(client), DAY_MS);
-  welcomeTimer = setInterval(() => void safe('welcome', () => runWelcomePoll(client)), WELCOME_POLL_MS);
+  welcomeTimer = setInterval(() => {
+    void safe('welcome', () => runWelcomePoll(client));
+    void safe('backfill', () => runBackfillPoll(client));
+  }, WELCOME_POLL_MS);
   heartbeatTimer = setInterval(() => void heartbeat(client), HEARTBEAT_MS);
   console.log('[scheduler] started (daily tick; weekly digest; archetypes ~monthly; welcome poll 60s; heartbeat 15m)');
 }

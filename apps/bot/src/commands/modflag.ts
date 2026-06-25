@@ -29,9 +29,9 @@ export const modflagCommand: Command = {
         .addChoices(...REPORTABLE),
     ),
   async execute(interaction) {
-    if (!interaction.guild) return;
+    if (!interaction.guild) { await interaction.editReply({ content: 'Use this in a server.' }); return; }
     const reporter = await contextFor(interaction);
-    if (!reporter) return;
+    if (!reporter) { await interaction.editReply({ content: 'Use this in a server.' }); return; }
 
     const targetUser = interaction.options.getUser('user', true);
     const target = await resolveContext(db, guildInput(interaction.guild), userInput(targetUser));
@@ -45,9 +45,8 @@ export const modflagCommand: Command = {
       status: 'pending',
     });
 
-    await interaction.reply({
+    await interaction.editReply({
       content: `🚩 Thanks — your report about **${targetUser.username}** was sent to the moderators for review.`,
-      ephemeral: true,
     });
   },
 };

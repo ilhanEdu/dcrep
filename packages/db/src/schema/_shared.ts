@@ -4,7 +4,6 @@
  */
 
 import { pgEnum, timestamp, varchar } from 'drizzle-orm/pg-core';
-import { sql } from 'drizzle-orm';
 
 /** Discord snowflake column. */
 export const snowflake = (name: string) => varchar(name, { length: 20 });
@@ -15,7 +14,9 @@ export const timestamps = {
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow()
-    .$onUpdate(() => sql`now()`),
+    // Must return a JS value (Date) — returning sql`now()` makes Drizzle call
+    // .toISOString() on the SQL object and throw on every UPDATE.
+    .$onUpdate(() => new Date()),
 };
 
 // ─── Enums (mirror @dcrep/shared unions) ─────────────────────

@@ -17,6 +17,7 @@ const TYPES: { name: string; value: LeaderboardType; title: string }[] = [
 ];
 
 export const leaderboardCommand: Command = {
+  ephemeral: false,
   data: new SlashCommandBuilder()
     .setName('leaderboard')
     .setDescription('Show a dcRep leaderboard')
@@ -28,10 +29,13 @@ export const leaderboardCommand: Command = {
     ),
   async execute(interaction) {
     const ctx = await contextFor(interaction);
-    if (!ctx) return;
+    if (!ctx) {
+      await interaction.editReply({ content: 'Use this in a server.' });
+      return;
+    }
     const type = (interaction.options.getString('type') as LeaderboardType) ?? 'top';
     const meta = TYPES.find((t) => t.value === type) ?? TYPES[0]!;
     const rows = await getLeaderboard(db, ctx.server.id, type, 10);
-    await interaction.reply({ embeds: [leaderboardEmbed(meta.title, rows)] });
+    await interaction.editReply({ embeds: [leaderboardEmbed(meta.title, rows)] });
   },
 };

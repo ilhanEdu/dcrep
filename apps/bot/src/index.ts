@@ -44,7 +44,7 @@ client.on(Events.MessageReactionAdd, onMessageReactionAdd);
 client.on(Events.MessageReactionRemove, onMessageReactionRemove);
 client.on(Events.ThreadCreate, onThreadCreate);
 client.on(Events.ThreadDelete, onThreadDelete);
-client.on(Events.GuildCreate, onGuildCreate(client));
+client.on(Events.GuildCreate, onGuildCreate);
 client.on(Events.GuildBanAdd, onGuildBanAdd);
 client.on(Events.GuildMemberAdd, onGuildMemberAdd);
 client.on(Events.GuildMemberUpdate, onGuildMemberUpdate);

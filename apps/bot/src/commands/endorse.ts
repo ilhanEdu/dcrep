@@ -25,17 +25,17 @@ export const endorseCommand: Command = {
     .addUserOption((o) => o.setName('user').setDescription('Member to endorse').setRequired(true))
     .addStringOption((o) => o.setName('reason').setDescription('Why?').setRequired(false)),
   async execute(interaction) {
-    if (!interaction.guild) return;
+    if (!interaction.guild) { await interaction.editReply({ content: 'Use this in a server.' }); return; }
     const endorser = await contextFor(interaction);
-    if (!endorser) return;
+    if (!endorser) { await interaction.editReply({ content: 'Use this in a server.' }); return; }
 
     const targetUser = interaction.options.getUser('user', true);
     if (targetUser.id === interaction.user.id) {
-      await interaction.reply({ content: '🚫 You can’t endorse yourself.', ephemeral: true });
+      await interaction.editReply({ content: '🚫 You can’t endorse yourself.' });
       return;
     }
     if (targetUser.bot) {
-      await interaction.reply({ content: 'Bots can’t be endorsed.', ephemeral: true });
+      await interaction.editReply({ content: 'Bots can’t be endorsed.' });
       return;
     }
 
@@ -54,18 +54,16 @@ export const endorseCommand: Command = {
         ),
       );
     if (recent.length >= VALIDATION.endorsementCapPerMember) {
-      await interaction.reply({
+      await interaction.editReply({
         content: `You’ve used all ${VALIDATION.endorsementCapPerMember} endorsements for today. They refresh on a rolling 24h window.`,
-        ephemeral: true,
       });
       return;
     }
 
     // §11 — members implicated in a recent endorsement ring are on cooldown.
     if (await endorserOnRingCooldown(endorser.server.id, endorser.serverMember.id)) {
-      await interaction.reply({
+      await interaction.editReply({
         content: '🚫 Your endorsements are temporarily on cooldown pending review of suspected endorsement-ring activity.',
-        ephemeral: true,
       });
       return;
     }
@@ -95,9 +93,8 @@ export const endorseCommand: Command = {
       data: { from: endorser.serverMember.id, type: 'peer' },
     }).catch(() => {});
 
-    await interaction.reply({
+    await interaction.editReply({
       content: `✅ You endorsed **${targetUser.username}**.${weight === 0 ? ' (Your endorsement carries no weight yet — build your own reputation first.)' : ''}`,
-      ephemeral: true,
     });
 
     // §11 — scan for endorsement rings / sybil clusters after the fact.

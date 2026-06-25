@@ -15,7 +15,12 @@ async function renderProfile(
   targetUserId: string,
   ephemeral: boolean,
 ): Promise<void> {
-  if (!interaction.guild) return;
+  if (!interaction.inGuild() || !interaction.guild) {
+    await interaction.editReply({ content: 'Use this in a server.' });
+    return;
+  }
+  void ephemeral; // ephemerality is set by the centralized deferReply
+
   const target = interaction.options.getUser('user') ?? interaction.user;
   // Resolve the server (and ensure both invoker + target have rows).
   const { server } = await resolveContext(db, guildInput(interaction.guild), userInput(interaction.user));
@@ -23,18 +28,19 @@ async function renderProfile(
 
   const profile = await getProfile(db, server.id, targetUserId);
   if (!profile) {
-    await interaction.reply({ content: 'No reputation data yet.', ephemeral: true });
+    await interaction.editReply({ content: 'No reputation data yet — start contributing and check back soon.' });
     return;
   }
   if (profile.optedOut && targetUserId !== interaction.user.id) {
-    await interaction.reply({ content: 'This member has opted out of public reputation.', ephemeral: true });
+    await interaction.editReply({ content: 'This member has opted out of public reputation.' });
     return;
   }
   const rank = await getRank(db, profile.serverMemberId);
-  await interaction.reply({ embeds: [profileEmbed(profile, rank ?? undefined)], ephemeral });
+  await interaction.editReply({ embeds: [profileEmbed(profile, rank ?? undefined)] });
 }
 
 export const profileCommand: Command = {
+  ephemeral: false,
   data: new SlashCommandBuilder()
     .setName('profile')
     .setDescription('Show a member’s dcRep reputation profile')

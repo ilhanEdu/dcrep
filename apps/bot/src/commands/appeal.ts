@@ -14,7 +14,7 @@ export const appealCommand: Command = {
     .addStringOption((o) => o.setName('reason').setDescription('Why should it be reversed?').setRequired(true)),
   async execute(interaction) {
     const ctx = await contextFor(interaction);
-    if (!ctx) return;
+    if (!ctx) { await interaction.editReply({ content: 'Use this in a server.' }); return; }
 
     const [penalty] = await db
       .select()
@@ -30,7 +30,7 @@ export const appealCommand: Command = {
       .limit(1);
 
     if (!penalty) {
-      await interaction.reply({ content: 'You have no active, appealable penalties.', ephemeral: true });
+      await interaction.editReply({ content: 'You have no active, appealable penalties.' });
       return;
     }
 
@@ -39,9 +39,8 @@ export const appealCommand: Command = {
       serverMemberId: ctx.serverMember.id,
       reason: interaction.options.getString('reason', true),
     });
-    await interaction.reply({
+    await interaction.editReply({
       content: `📨 Appeal filed for your **−${penalty.amount}** penalty (${penalty.type}). A moderator will review it.`,
-      ephemeral: true,
     });
   },
 };

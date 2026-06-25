@@ -15,14 +15,13 @@ export const vacationCommand: Command = {
     .addBooleanOption((o) => o.setName('enabled').setDescription('Turn vacation mode on/off').setRequired(true)),
   async execute(interaction) {
     const ctx = await contextFor(interaction);
-    if (!ctx) return;
+    if (!ctx) { await interaction.editReply({ content: 'Use this in a server.' }); return; }
     const enabled = interaction.options.getBoolean('enabled', true);
     await db.update(serverMembers).set({ vacationMode: enabled }).where(eq(serverMembers.id, ctx.serverMember.id));
-    await interaction.reply({
+    await interaction.editReply({
       content: enabled
         ? '🏖️ Vacation mode **on** — your score won’t decay while you’re away.'
         : '✅ Vacation mode **off** — welcome back!',
-      ephemeral: true,
     });
   },
 };
@@ -34,14 +33,13 @@ export const optOutCommand: Command = {
     .addBooleanOption((o) => o.setName('enabled').setDescription('Opt out (true) or back in (false)').setRequired(true)),
   async execute(interaction) {
     const ctx = await contextFor(interaction);
-    if (!ctx) return;
+    if (!ctx) { await interaction.editReply({ content: 'Use this in a server.' }); return; }
     const enabled = interaction.options.getBoolean('enabled', true);
     await db.update(serverMembers).set({ optedOut: enabled }).where(eq(serverMembers.id, ctx.serverMember.id));
-    await interaction.reply({
+    await interaction.editReply({
       content: enabled
         ? '🔒 You’ve opted **out** — you won’t appear on leaderboards or public profiles.'
         : '✅ You’ve opted back **in** to dcRep.',
-      ephemeral: true,
     });
   },
 };

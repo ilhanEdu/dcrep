@@ -595,6 +595,28 @@ export async function markWelcomeSent(db: Database, serverId: string): Promise<v
   await db.update(servers).set({ config: { ...(s.config as Record<string, unknown>), welcomeSent: true } }).where(eq(servers.id, serverId));
 }
 
+/**
+ * Servers that finished setup but haven't had their 30-day history backfilled
+ * yet (§6.5). Independent of the announcement channel.
+ */
+export async function serversAwaitingBackfill(
+  db: Database,
+): Promise<{ id: string; discordGuildId: string }[]> {
+  const rows = await db
+    .select({ id: servers.id, discordGuildId: servers.discordGuildId, config: servers.config, setupComplete: servers.setupComplete })
+    .from(servers)
+    .where(eq(servers.setupComplete, true));
+  return rows
+    .filter((r) => !(r.config as Record<string, unknown>)?.backfilled)
+    .map((r) => ({ id: r.id, discordGuildId: r.discordGuildId }));
+}
+
+export async function markBackfilled(db: Database, serverId: string): Promise<void> {
+  const [s] = await db.select({ config: servers.config }).from(servers).where(eq(servers.id, serverId)).limit(1);
+  if (!s) return;
+  await db.update(servers).set({ config: { ...(s.config as Record<string, unknown>), backfilled: true } }).where(eq(servers.id, serverId));
+}
+
 /** Servers with an announcement channel configured (weekly digest target). */
 export async function serversWithAnnouncement(db: Database): Promise<AnnounceServer[]> {
   const rows = await db

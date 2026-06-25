@@ -17,19 +17,18 @@ export const adminCommand: Command = {
     .addSubcommand((s) => s.setName('status').setDescription('Server reputation health'))
     .addSubcommand((s) => s.setName('config').setDescription('Open the configuration dashboard')),
   async execute(interaction) {
-    if (!interaction.guild) return;
+    if (!interaction.guild) { await interaction.editReply({ content: 'Use this in a server.' }); return; }
     if (!isAdmin(interaction)) {
-      await interaction.reply({ content: '🚫 Manage Server permission required.', ephemeral: true });
+      await interaction.editReply({ content: '🚫 Manage Server permission required.' });
       return;
     }
     const ctx = await contextFor(interaction);
-    if (!ctx) return;
+    if (!ctx) { await interaction.editReply({ content: 'Use this in a server.' }); return; }
     const sub = interaction.options.getSubcommand();
 
     if (sub === 'config') {
-      await interaction.reply({
+      await interaction.editReply({
         content: `⚙️ Configure dcRep for **${interaction.guild.name}**:\n${APP_URL}/dashboard/${ctx.server.id}/admin/config`,
-        ephemeral: true,
       });
       return;
     }
@@ -53,6 +52,6 @@ export const adminCommand: Command = {
         { name: 'Plan', value: ctx.server.plan, inline: true },
       )
       .setFooter({ text: ctx.server.setupComplete ? 'Setup complete' : 'Setup incomplete — run the setup wizard' });
-    await interaction.reply({ embeds: [embed], ephemeral: true });
+    await interaction.editReply({ embeds: [embed] });
   },
 };

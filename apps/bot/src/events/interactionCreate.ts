@@ -12,16 +12,22 @@ export async function onInteractionCreate(interaction: Interaction): Promise<voi
   const command = commandMap.get(interaction.commandName);
   if (!command) return;
 
+  // Acknowledge immediately (within Discord's 3s window) before any DB work,
+  // so a cold/slow query can't cause "The application did not respond".
+  try {
+    await interaction.deferReply({ ephemeral: command.ephemeral ?? true });
+  } catch (err) {
+    console.error(`[cmd] /${interaction.commandName} defer failed:`, err);
+    return;
+  }
+
   try {
     await command.execute(interaction);
   } catch (err) {
     console.error(`[cmd] /${interaction.commandName} failed:`, err);
-    const msg = { content: '⚠️ Something went wrong running that command.', ephemeral: true } as const;
-    if (interaction.replied || interaction.deferred) {
-      await interaction.followUp(msg).catch(() => {});
-    } else {
-      await interaction.reply(msg).catch(() => {});
-    }
+    await interaction
+      .editReply({ content: '⚠️ Something went wrong running that command.' })
+      .catch(() => {});
   }
 
   await maybeOnboard(interaction).catch(() => {});

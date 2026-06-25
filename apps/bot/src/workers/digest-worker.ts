@@ -11,11 +11,14 @@ import { EmbedBuilder, type Client } from 'discord.js';
 import {
   db,
   getLeaderboard,
+  markBackfilled,
   markWelcomeSent,
+  serversAwaitingBackfill,
   serversAwaitingWelcome,
   serversWithAnnouncement,
 } from '@dcrep/db';
 import { leaderboardEmbed } from '../utils/embeds.js';
+import { runBackfill } from './backfill.js';
 
 async function postEmbed(client: Client, channelId: string, embed: EmbedBuilder): Promise<boolean> {
   try {
@@ -42,6 +45,25 @@ export async function runWeeklyDigest(client: Client): Promise<{ posted: number 
     if (await postEmbed(client, s.announcementChannelId, embed)) posted++;
   }
   return { posted };
+}
+
+/**
+ * After an admin completes the setup wizard, backfill the last 30 days of
+ * history once (§6.5). Runs independently of the announcement/welcome flow.
+ */
+export async function runBackfillPoll(client: Client): Promise<{ backfilled: number }> {
+  const pending = await serversAwaitingBackfill(db);
+  let backfilled = 0;
+  for (const s of pending) {
+    const guild = await client.guilds.fetch(s.discordGuildId).catch(() => null);
+    if (!guild) continue;
+    // Mark first so a long/failed backfill can't loop every tick.
+    await markBackfilled(db, s.id);
+    const result = await runBackfill(client, guild);
+    console.log(`[backfill] ${guild.name} (${guild.id}) on setup completion:`, result);
+    backfilled++;
+  }
+  return { backfilled };
 }
 
 export async function runWelcomePoll(client: Client): Promise<{ welcomed: number }> {
