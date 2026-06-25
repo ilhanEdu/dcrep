@@ -18,6 +18,7 @@ export async function Header() {
         dcRep
       </a>
       <nav>
+        <a className="navlink" href="/docs">Docs</a>
         <a className="navlink" href="/pricing">Pricing</a>
         {user && <a className="navlink" href="/dashboard">Dashboard</a>}
       </nav>
