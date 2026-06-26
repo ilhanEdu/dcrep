@@ -171,13 +171,27 @@ a {
   width: 22px;
   height: 22px;
   border-radius: 7px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  display: block;
+  object-fit: contain;
 }
 
 .appbar nav {
   display: flex;
   gap: 4px;
   align-items: center;
+}
+
+@media (max-width: 560px) {
+  .appbar {
+    gap: 8px;
+    padding: 12px 14px;
+  }
+  .appbar .brand {
+    font-size: 15px;
+  }
+  .navlink {
+    padding: 7px 8px;
+  }
 }
 
 .navlink {
@@ -208,6 +222,8 @@ a {
   font-family: var(--font-body), sans-serif;
   font-weight: 600;
   font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
   border: 1px solid transparent;
   background: var(--surface-2);
@@ -336,6 +352,33 @@ label {
   gap: 16px;
 }
 
+/* ── Loading spinner ────────────────────────────────────────── */
+
+.spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 3px solid var(--border-strong);
+  border-top-color: var(--accent);
+  animation: spin 0.7s linear infinite;
+}
+
+.loading-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 96px 24px;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* ── Docs (GitBook-style) ───────────────────────────────────── */
 
 .docs-shell {
@@ -359,6 +402,11 @@ label {
 
 .docs-search {
   margin-bottom: 18px;
+}
+
+/* Mobile menu toggle — hidden on desktop (shown in the mobile media query). */
+.docs-nav-toggle {
+  display: none;
 }
 
 .docs-nav-group {
@@ -578,12 +626,43 @@ label {
     grid-template-columns: 1fr;
   }
   .docs-sidebar {
-    position: static;
+    position: sticky;
+    top: 53px;
+    z-index: 30;
     height: auto;
+    overflow: visible;
+    padding: 12px 16px;
+    background: var(--bg);
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
+  /* Show the tappable toggle; collapse the nav body until opened. */
+  .docs-nav-toggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font: inherit;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--surface-2);
+  }
+  .docs-nav-toggle > span {
+    color: var(--text-3);
+  }
+  .docs-nav-body {
+    display: none;
+    padding-top: 12px;
+  }
+  .docs-nav-body.open {
+    display: block;
+  }
   .docs-content {
-    padding: 28px 20px 72px;
+    padding: 24px 20px 72px;
   }
 }

@@ -5,14 +5,7 @@
 
 import { DEFAULT_TIERS } from '@dcrep/shared';
 import { COMPONENTS } from '@/lib/display';
-
-// Bot invite: View Channels, Send Messages, Read History, Add Reactions, Manage Roles.
-const BOT_PERMISSIONS = 268504128;
-
-function inviteUrl(): string {
-  const clientId = process.env.DISCORD_CLIENT_ID ?? '';
-  return `https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=${BOT_PERMISSIONS}&scope=bot+applications.commands`;
-}
+import { inviteUrl } from '@/lib/discord';
 
 const STEPS = [
   { n: '01', title: 'Add the bot', body: 'Invite dcRep and run the 5-minute setup wizard to map your channels and roles.' },

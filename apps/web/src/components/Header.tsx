@@ -14,7 +14,8 @@ export async function Header() {
   return (
     <header className="appbar">
       <a href="/" className="brand">
-        <span className="brand-mark" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="dcRep" width={24} height={24} className="brand-mark" />
         dcRep
       </a>
       <nav>

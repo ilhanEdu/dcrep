@@ -8,7 +8,7 @@ import { PlanCards } from '@/components/PlanCards';
 import { planCardData } from '@/lib/plans';
 
 export const metadata: Metadata = {
-  title: 'Pricing — dcRep',
+  title: 'Pricing',
   description: 'Simple per-server pricing. Start free, upgrade as your community grows.',
 };
 

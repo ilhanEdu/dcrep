@@ -31,12 +31,12 @@ interface PageProps {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  if (!SNOWFLAKE_RE.test(params.userId)) return { title: 'dcRep' };
+  if (!SNOWFLAKE_RE.test(params.userId)) return { title: 'Profile' };
   const res = await loadProfile(params.userId);
-  if (res.status !== 'ok') return { title: 'dcRep profile' };
+  if (res.status !== 'ok') return { title: 'Profile' };
   const { profile, primary } = res.view;
   return {
-    title: `${profile.username} · ${profile.score}/1000 — dcRep`,
+    title: `${profile.username} · ${profile.score}/1000`,
     description: `${profile.username}'s reputation in ${primary.name}.`,
   };
 }

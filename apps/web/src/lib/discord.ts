@@ -5,6 +5,15 @@
 
 const API = 'https://discord.com/api/v10';
 
+/**
+ * Bot invite URL. Permissions: View Channels, Send Messages, Read History,
+ * Add Reactions, Manage Roles (268504128). Scopes: bot + applications.commands.
+ */
+export function inviteUrl(): string {
+  const clientId = process.env.DISCORD_CLIENT_ID ?? '';
+  return `https://discord.com/oauth2/authorize?client_id=${clientId}&permissions=268504128&scope=bot+applications.commands`;
+}
+
 function authHeaders() {
   return { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN ?? ''}` };
 }

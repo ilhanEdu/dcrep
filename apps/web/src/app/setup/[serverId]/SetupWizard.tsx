@@ -92,6 +92,21 @@ export function SetupWizard({
               </div>
             ))}
           </div>
+          <div
+            style={{
+              marginTop: 14,
+              padding: '10px 12px',
+              borderRadius: 8,
+              fontSize: 13,
+              color: 'var(--text-2)',
+              background: 'var(--surface-2)',
+              border: '1px solid color-mix(in oklab, var(--warn) 35%, var(--border))',
+            }}
+          >
+            ⚠️ In <strong>Server Settings → Roles</strong>, drag the <strong>dcRep</strong> role
+            <em> above</em> every role you map here. Discord only lets the bot assign roles ranked
+            below its own — mappings above it are skipped silently.
+          </div>
         </Card>
       )}
 

@@ -38,7 +38,7 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const server = await cachedGetServer(params.serverId);
-  return { title: server ? `${server.name} leaderboard — dcRep` : 'Leaderboard — dcRep' };
+  return { title: server ? `${server.name} leaderboard` : 'Leaderboard' };
 }
 
 function resolveBoard(value?: string): LeaderboardType {
