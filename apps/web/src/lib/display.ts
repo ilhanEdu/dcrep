@@ -105,6 +105,20 @@ export function initials(name: string): string {
   return (parts[0]![0]! + parts[1]![0]!).toUpperCase();
 }
 
+/**
+ * Discord CDN avatar URL from a user id + avatar hash, or null if the member
+ * has no custom avatar (caller falls back to initials). Animated avatars
+ * (hash prefixed `a_`) are served as gif.
+ */
+export function avatarUrl(discordUserId: string, avatar: string | null | undefined, size = 64): string | null {
+  if (!avatar) return null;
+  const ext = avatar.startsWith('a_') ? 'gif' : 'png';
+  // Discord's CDN only serves power-of-2 sizes (16–4096); snap up to the nearest.
+  const valid = [16, 32, 64, 128, 256, 512, 1024];
+  const snapped = valid.find((v) => v >= size) ?? 1024;
+  return `https://cdn.discordapp.com/avatars/${discordUserId}/${avatar}.${ext}?size=${snapped}`;
+}
+
 /** Deterministic avatar gradient from a string id. */
 export function avatarStyle(seed: string): { background: string; color: string } {
   let h = 0;

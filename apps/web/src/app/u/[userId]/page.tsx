@@ -14,13 +14,12 @@ import { loadProfile } from '../../../lib/data/profile';
 import { TierChip } from '../../../components/ui/TierChip';
 import { ScoreBreakdown } from '../../../components/ui/ScoreBreakdown';
 import { Sparkline } from '../../../components/ui/Sparkline';
+import { Avatar } from '../../../components/ui/Avatar';
 import {
   ARCHETYPE_META,
   BADGE_META,
-  avatarStyle,
   contributionTypeColor,
   contributionTypeLabel,
-  initials,
   relativeTime,
   tierColorVar,
 } from '../../../lib/display';
@@ -87,23 +86,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
       {/* Header card */}
       <section className="card" style={{ display: 'flex', gap: 28, alignItems: 'center', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: 20, alignItems: 'center', flex: 1, minWidth: 280 }}>
-          <div
-            className="display"
-            style={{
-              width: 96,
-              height: 96,
-              borderRadius: 22,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 700,
-              fontSize: 34,
-              flex: 'none',
-              ...avatarStyle(profile.discordUserId),
-            }}
-          >
-            {initials(profile.username)}
-          </div>
+          <Avatar id={profile.discordUserId} username={profile.username} avatar={profile.avatar} size={96} radius={22} />
           <div>
             <div className="display" style={{ fontSize: 27, fontWeight: 700, lineHeight: 1.05 }}>
               {profile.username}
@@ -282,12 +265,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 {endorsements.map((e, idx) => (
                   <div key={idx} style={{ display: 'flex', gap: 12 }}>
-                    <div
-                      className="display"
-                      style={{ width: 34, height: 34, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12, flex: 'none', ...avatarStyle(e.fromDiscordUserId) }}
-                    >
-                      {initials(e.from)}
-                    </div>
+                    <Avatar id={e.fromDiscordUserId} username={e.from} avatar={e.fromAvatar} size={34} radius={10} />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 13.5, fontWeight: 600 }}>{e.from}</span>

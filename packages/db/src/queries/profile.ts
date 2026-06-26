@@ -64,6 +64,7 @@ export async function getBestContributions(
 export interface ReceivedEndorsement {
   from: string;
   fromDiscordUserId: string;
+  fromAvatar: string | null;
   type: 'peer' | 'mod_high_value';
   reason: string | null;
   createdAt: Date;
@@ -81,6 +82,7 @@ export async function getReceivedEndorsements(
     .select({
       from: endorserMember.username,
       fromDiscordUserId: endorserMember.discordUserId,
+      fromAvatar: endorserMember.avatar,
       type: endorsements.type,
       reason: endorsements.reason,
       createdAt: endorsements.createdAt,

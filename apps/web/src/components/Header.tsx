@@ -28,17 +28,22 @@ export async function Header() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <NotificationsBell />
           <a href="/dashboard/settings" title={user.username} style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-            <span
-              className="display"
-              style={{ width: 32, height: 32, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12, ...avatarStyle(user.id || user.username) }}
-            >
-              {initials(user.username || 'U')}
-            </span>
+            {user.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.image} alt={user.username} width={32} height={32} style={{ width: 32, height: 32, borderRadius: 9, objectFit: 'cover', display: 'block' }} />
+            ) : (
+              <span
+                className="display"
+                style={{ width: 32, height: 32, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12, ...avatarStyle(user.id || user.username) }}
+              >
+                {initials(user.username || 'U')}
+              </span>
+            )}
           </a>
           <a className="btn btn-ghost" href="/api/auth/signout">Sign out</a>
         </div>
       ) : (
-        <a className="btn btn-primary" href="/api/auth/signin?callbackUrl=/dashboard">Sign in with Discord</a>
+        <a className="btn btn-primary" href="/login?callbackUrl=/dashboard">Sign in with Discord</a>
       )}
     </header>
   );

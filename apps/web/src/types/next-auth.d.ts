@@ -18,6 +18,7 @@ declare module 'next-auth/jwt' {
   interface JWT {
     discordId?: string;
     username?: string;
+    avatar?: string | null;
     guilds?: SessionGuild[];
   }
 }

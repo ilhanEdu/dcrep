@@ -20,7 +20,7 @@ export async function getSession() {
 
 export async function requireUser() {
   const session = await getSession();
-  if (!session?.user?.id) redirect('/api/auth/signin?callbackUrl=/dashboard');
+  if (!session?.user?.id) redirect('/login?callbackUrl=/dashboard');
   return session;
 }
 

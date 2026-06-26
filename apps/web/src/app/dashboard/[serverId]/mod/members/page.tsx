@@ -6,7 +6,8 @@ import { db, searchMembers } from '@dcrep/db';
 import { requireMod } from '@/lib/session';
 import { ServerNav } from '@/components/ServerNav';
 import { TierChip } from '@/components/ui/TierChip';
-import { avatarStyle, initials, relativeTime } from '@/lib/display';
+import { Avatar } from '@/components/ui/Avatar';
+import { relativeTime } from '@/lib/display';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,9 +42,7 @@ export default async function MembersPage({
               style={{ padding: '12px 14px', borderRadius: 'var(--radius-md)' }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-                <span className="display" style={{ width: 34, height: 34, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 12, flex: 'none', ...avatarStyle(m.discordUserId) }}>
-                  {initials(m.username)}
-                </span>
+                <Avatar id={m.discordUserId} username={m.username} avatar={m.avatar} size={34} radius={10} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 600, display: 'flex', gap: 8, alignItems: 'center' }}>
                     {m.username}

@@ -11,7 +11,7 @@ import { unstable_cache } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { db, getLeaderboard, type LeaderboardRow, type LeaderboardType } from '@dcrep/db';
 import { TierChip } from '../../../../components/ui/TierChip';
-import { avatarStyle, initials } from '../../../../lib/display';
+import { Avatar } from '../../../../components/ui/Avatar';
 import { cachedGetServer, cachedTrackedCount } from '../../../../lib/cache';
 
 // §4.13/§7.5 — cache the (hot, public) leaderboard query for 60s to cut DB load.
@@ -144,12 +144,7 @@ function LeaderboardItem({ row }: { row: LeaderboardRow }) {
         >
           {row.rank}
         </span>
-        <span
-          className="display"
-          style={{ width: 38, height: 38, borderRadius: 11, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 13, flex: 'none', ...avatarStyle(row.discordUserId) }}
-        >
-          {initials(row.username)}
-        </span>
+        <Avatar id={row.discordUserId} username={row.username} avatar={row.avatar} size={38} />
         <span style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 14.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {row.username}
         </span>

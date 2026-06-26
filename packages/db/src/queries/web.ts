@@ -233,6 +233,7 @@ export interface MemberRow {
   serverMemberId: string;
   discordUserId: string;
   username: string;
+  avatar: string | null;
   score: number;
   tier: Tier;
   optedOut: boolean;
@@ -256,6 +257,7 @@ export async function searchMembers(
       serverMemberId: serverMembers.id,
       discordUserId: members.discordUserId,
       username: members.username,
+      avatar: members.avatar,
       score: serverMembers.score,
       tier: serverMembers.tier,
       optedOut: serverMembers.optedOut,

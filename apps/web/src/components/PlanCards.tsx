@@ -32,7 +32,7 @@ export function PlanCards({
 
   async function choose(plan: string) {
     if (!serverId) {
-      window.location.href = '/api/auth/signin?callbackUrl=/dashboard';
+      window.location.href = '/login?callbackUrl=/dashboard';
       return;
     }
     if (plan === 'free') return;

@@ -35,6 +35,8 @@ const useSecureCookies = (process.env.NEXTAUTH_URL ?? '').startsWith('https://')
 
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
+  // Branded sign-in page instead of NextAuth's default chooser.
+  pages: { signIn: '/login' },
   // JWT sessions with a bounded lifetime; secure cookies in production (https).
   session: { strategy: 'jwt', maxAge: 30 * 24 * 60 * 60 },
   useSecureCookies,
@@ -57,6 +59,7 @@ export const authOptions: NextAuthOptions = {
       if (account && profile) {
         token.discordId = (profile as { id: string }).id;
         token.username = (profile as { username?: string }).username ?? token.name ?? '';
+        token.avatar = (profile as { avatar?: string | null }).avatar ?? null;
         if (account.access_token) {
           try {
             const res = await fetch('https://discord.com/api/users/@me/guilds', {
@@ -74,10 +77,15 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
+      const discordId = (token.discordId as string) ?? '';
+      const avatar = (token.avatar as string | null) ?? null;
       session.user = {
         ...session.user,
-        id: (token.discordId as string) ?? '',
+        id: discordId,
         username: (token.username as string) ?? '',
+        image: avatar
+          ? `https://cdn.discordapp.com/avatars/${discordId}/${avatar}.${avatar.startsWith('a_') ? 'gif' : 'png'}?size=64`
+          : null,
       };
       session.guilds = (token.guilds as SessionGuild[]) ?? [];
       return session;
