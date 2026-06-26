@@ -56,7 +56,7 @@ export function LeaderboardHero() {
   }
 
   return (
-    <div onMouseMove={onMove} onMouseLeave={onLeave} style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 600 }}>
+    <div onMouseMove={onMove} onMouseLeave={onLeave} style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 520, textAlign: 'left' }}>
       <div ref={ref} className="glass-card lb-hero" style={{ padding: 18, transition: 'transform 0.25s cubic-bezier(0.22,1,0.36,1)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 8px 14px' }}>
           <span className="eyebrow" style={{ fontSize: 11 }}>Top reputation</span>

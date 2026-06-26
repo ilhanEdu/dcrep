@@ -22,31 +22,37 @@ export default function Home() {
   return (
     <main style={{ overflowX: 'hidden' }}>
       {/* ── Hero ───────────────────────────────────────────────── */}
-      <section style={{ position: 'relative', padding: '72px 24px 72px', overflow: 'hidden' }}>
+      <section style={{ position: 'relative', padding: '72px 24px 80px', overflow: 'hidden' }}>
         <div className="aurora" />
         <div className="bg-grid" style={{ position: 'absolute', inset: 0, zIndex: 0, opacity: 0.6 }} />
 
-        <div style={{ position: 'relative', zIndex: 1, maxWidth: 760, margin: '0 auto', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <span className="chip" style={{ background: 'color-mix(in oklab, var(--accent) 16%, transparent)', color: 'var(--accent-2)', border: '1px solid color-mix(in oklab, var(--accent) 30%, transparent)', marginBottom: 24 }}>
-            <span className="dot" /> A reputation layer for Discord
-          </span>
-          <h1 className="display" style={{ fontSize: 'clamp(38px, 6.4vw, 64px)', fontWeight: 700, lineHeight: 1.02, margin: 0, letterSpacing: '-0.035em' }}>
-            Your best members
-            <br />
-            deserve <span className="gradient-text">better</span>.
-          </h1>
-          <p style={{ fontSize: 18.5, color: 'var(--text-2)', maxWidth: 540, margin: '24px auto 0', lineHeight: 1.55 }}>
-            dcRep scores contribution quality — not message count — so the people who actually carry your community
-            rise to the top.
-          </p>
-          <div className="hero-cta" style={{ display: 'flex', gap: 12, marginTop: 32, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <a className="btn btn-primary" href={inviteUrl()} style={{ padding: '13px 26px', fontSize: 15 }}>Add dcRep to your server</a>
-            <a className="btn btn-ghost" href="#try" style={{ padding: '13px 26px', fontSize: 15 }}>Score a message ↓</a>
+        <div className="hero-grid" style={{ maxWidth: 1140, margin: '0 auto' }}>
+          <div>
+            <span className="chip" style={{ background: 'color-mix(in oklab, var(--accent) 16%, transparent)', color: 'var(--accent-2)', border: '1px solid color-mix(in oklab, var(--accent) 30%, transparent)', marginBottom: 22 }}>
+              <span className="dot" /> A reputation layer for Discord
+            </span>
+            <h1 className="display" style={{ fontSize: 'clamp(36px, 5.4vw, 60px)', fontWeight: 700, lineHeight: 1.03, margin: 0, letterSpacing: '-0.035em' }}>
+              Your best members
+              <br />
+              deserve <span className="gradient-text">better</span>.
+            </h1>
+            <p style={{ fontSize: 18, color: 'var(--text-2)', maxWidth: 480, margin: '22px 0 0', lineHeight: 1.55 }}>
+              dcRep scores contribution quality — not message count — so the people who actually carry your community
+              rise to the top.
+            </p>
+            <div className="hero-cta" style={{ display: 'flex', gap: 12, marginTop: 30, flexWrap: 'wrap' }}>
+              <a className="btn btn-primary" href={inviteUrl()} style={{ padding: '13px 26px', fontSize: 15 }}>Add dcRep to your server</a>
+              <a className="btn btn-ghost" href="#try" style={{ padding: '13px 26px', fontSize: 15 }}>Score a message ↓</a>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 26, color: 'var(--text-3)', fontSize: 13 }}>
+              <span className="spectrum-line" style={{ width: 64 }} />
+              Seven tiers, from Observer to Legend
+            </div>
           </div>
-        </div>
 
-        <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'center', marginTop: 52 }}>
-          <LeaderboardHero />
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <LeaderboardHero />
+          </div>
         </div>
       </section>
 
@@ -110,8 +116,8 @@ export default function Home() {
           <div style={{ textAlign: 'center', marginBottom: 32 }}>
             <div className="eyebrow">The model</div>
             <h2 className="section-title">Four signals, one score.</h2>
-            <p className="mono" style={{ color: 'var(--text-3)', fontSize: 13.5, marginTop: 14 }}>
-              Base = Q·0.35 + V·0.30 + I·0.20 + C·0.15 → ×10 = Score
+            <p className="section-sub" style={{ margin: '14px auto 0' }}>
+              Every contribution is weighed across four dimensions — then combined into one number from 0 to 1000.
             </p>
           </div>
         </Reveal>
