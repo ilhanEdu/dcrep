@@ -1,8 +1,12 @@
 /**
- * 30-day history backfill (§6.5). When an admin completes setup, score every
- * readable message from the last 30 days across all channels and threads so
- * each member starts with a real baseline score (not a blank slate). Live
- * events (messageCreate, reactions, endorsements, decay) take over from there.
+ * History backfill (§6.5). When an admin completes setup, score every readable
+ * message from the last N days across all channels and threads so each member
+ * starts with a real baseline score (not a blank slate). Live events
+ * (messageCreate, reactions, endorsements, decay) take over from there.
+ *
+ * The window defaults to 90 days so onboarding reaches a meaningful slice of
+ * history. Raise BACKFILL_WINDOW_DAYS (e.g. 365) to seed reputation from older
+ * activity on long-lived or recently-dormant servers.
  *
  * Coverage: text + announcement channels, their active and recently-archived
  * threads, and forum posts (threads). Skips bots/webhooks and any message
@@ -11,7 +15,7 @@
  * Rate-limit safety: sequential per channel, paced between pages, bounded by a
  * global fetch-call budget, and skips channels the bot can't read. discord.js
  * also self-throttles REST internally. All three knobs are env-tunable:
- *   BACKFILL_WINDOW_DAYS       (default 30)
+ *   BACKFILL_WINDOW_DAYS       (default 90)
  *   BACKFILL_MAX_FETCH_CALLS   (default 5000 ≈ up to 500k messages)
  *   BACKFILL_PAGE_DELAY_MS     (default 250)
  */
@@ -41,7 +45,7 @@ import { resolveChannel } from '../lib/channel.js';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { queueRecompute } from '../services/score-service.js';
 
-const WINDOW_DAYS = Number(process.env.BACKFILL_WINDOW_DAYS) || 30;
+const WINDOW_DAYS = Number(process.env.BACKFILL_WINDOW_DAYS) || 90;
 const MAX_FETCH_CALLS = Number(process.env.BACKFILL_MAX_FETCH_CALLS) || 5000;
 const PAGE_DELAY_MS = Number(process.env.BACKFILL_PAGE_DELAY_MS) || 250;
 
