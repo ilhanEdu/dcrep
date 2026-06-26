@@ -55,24 +55,14 @@ export function HeroCard() {
       <div ref={ref} className="hero-card glass-card" style={{ width: 360, maxWidth: '100%', padding: 24 }}>
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 20 }}>
-          <span
-            className="display"
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: 15,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 700,
-              fontSize: 18,
-              flex: 'none',
-              background: 'linear-gradient(135deg, #6a59d6, #c98fe0)',
-              color: '#fff',
-            }}
-          >
-            AK
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/demo-avatar.png"
+            alt="akira.dev"
+            width={52}
+            height={52}
+            style={{ width: 52, height: 52, borderRadius: 15, objectFit: 'cover', flex: 'none', display: 'block' }}
+          />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="display" style={{ fontWeight: 700, fontSize: 17 }}>akira.dev</div>
             <div style={{ fontSize: 12.5, color: 'var(--text-3)' }}>in Crypto Alchemy</div>

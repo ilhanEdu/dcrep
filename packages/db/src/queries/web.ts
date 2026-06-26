@@ -380,6 +380,19 @@ export async function getServerConfig(db: Database, serverId: string): Promise<S
   };
 }
 
+/** A member's stored Discord avatar hash, looked up by their Discord user id. */
+export async function getMemberAvatar(
+  db: Database,
+  discordUserId: string,
+): Promise<{ avatar: string | null; username: string } | null> {
+  const [row] = await db
+    .select({ avatar: members.avatar, username: members.username })
+    .from(members)
+    .where(eq(members.discordUserId, discordUserId))
+    .limit(1);
+  return row ?? null;
+}
+
 /**
  * The admin-assigned type + optional weight override for a single channel.
  * Used by the bot's scoring path so setup-wizard channel config actually

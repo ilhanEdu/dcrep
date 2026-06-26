@@ -3,13 +3,22 @@
  * session and shows sign-in or the user's avatar + notifications bell.
  */
 
+import { db, getMemberAvatar } from '@dcrep/db';
 import { getSession } from '@/lib/session';
-import { avatarStyle, initials } from '@/lib/display';
+import { avatarStyle, avatarUrl, initials } from '@/lib/display';
 import { NotificationsBell } from './NotificationsBell';
 
 export async function Header() {
   const session = await getSession();
   const user = session?.user;
+
+  // Prefer the avatar from the session; fall back to the DB for sessions minted
+  // before the avatar was carried in the token (so it's never stuck on initials).
+  let image = user?.image ?? null;
+  if (user && !image) {
+    const m = await getMemberAvatar(db, user.id).catch(() => null);
+    if (m?.avatar) image = avatarUrl(user.id, m.avatar, 64);
+  }
 
   return (
     <header className="appbar">
@@ -28,9 +37,9 @@ export async function Header() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <NotificationsBell />
           <a href="/dashboard/settings" title={user.username} style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-            {user.image ? (
+            {image ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={user.image} alt={user.username} width={32} height={32} style={{ width: 32, height: 32, borderRadius: 9, objectFit: 'cover', display: 'block' }} />
+              <img src={image} alt={user.username} width={32} height={32} style={{ width: 32, height: 32, borderRadius: 9, objectFit: 'cover', display: 'block' }} />
             ) : (
               <span
                 className="display"
