@@ -105,9 +105,7 @@ export default function Home() {
           </div>
         </Reveal>
         <Reveal delay={80}>
-          <div className="demo-grid">
-            <ScoreDemo />
-          </div>
+          <ScoreDemo />
         </Reveal>
       </section>
 
