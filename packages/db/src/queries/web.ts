@@ -283,13 +283,14 @@ export interface ServerStats {
 }
 
 export async function getServerStats(db: Database, serverId: string): Promise<ServerStats> {
-  const sevenDays = new Date(Date.now() - 7 * 86_400_000);
   const thirtyDays = new Date(Date.now() - 30 * 86_400_000);
 
   const [memberAgg] = await db
     .select({
       members: sql<number>`count(*)::int`,
-      active7d: sql<number>`count(*) filter (where ${serverMembers.lastActive} >= ${sevenDays})::int`,
+      // Use SQL-side interval math: a raw JS Date interpolated into a sql`` template
+      // isn't serialized by the driver and throws ("Received an instance of Date").
+      active7d: sql<number>`count(*) filter (where ${serverMembers.lastActive} >= now() - interval '7 days')::int`,
       optedOut: sql<number>`count(*) filter (where ${serverMembers.optedOut})::int`,
       avgScore: sql<number>`coalesce(round(avg(${serverMembers.score})), 0)::int`,
     })
@@ -654,11 +655,17 @@ export async function serversWithAnnouncement(db: Database): Promise<AnnounceSer
 
 /** Null out stored message text older than the active window (storage + privacy). */
 export async function anonymizeStaleContent(db: Database, olderThanDays: number): Promise<number> {
-  const cutoff = new Date(Date.now() - olderThanDays * 86_400_000);
+  // SQL-side interval math (olderThanDays is a number → safely bound). Interpolating
+  // a JS Date into the sql`` template instead would throw at the driver.
   const rows = await db
     .update(contributions)
     .set({ content: null })
-    .where(and(sql`${contributions.content} is not null`, sql`${contributions.scoredAt} < ${cutoff}`))
+    .where(
+      and(
+        sql`${contributions.content} is not null`,
+        sql`${contributions.scoredAt} < now() - ${olderThanDays} * interval '1 day'`,
+      ),
+    )
     .returning({ id: contributions.id });
   return rows.length;
 }
