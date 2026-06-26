@@ -698,7 +698,7 @@ label {
 }
 
 .gradient-text {
-  background: linear-gradient(120deg, var(--accent-2), #c9b8ff 55%, var(--t5));
+  background: linear-gradient(110deg, #8e9bff, #c4a6ff 55%, #8e9bff);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -889,4 +889,40 @@ label {
     border-radius: var(--radius-sm);
     border-bottom: 1px solid var(--border);
   }
+}
+
+/* ── Hero: aurora + leaderboard ─────────────────────────────── */
+.aurora {
+  position: absolute;
+  inset: -25% -10% auto -10%;
+  height: 780px;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(620px 400px at 28% 16%, color-mix(in oklab, var(--accent) 60%, transparent), transparent 70%),
+    radial-gradient(560px 380px at 74% 6%, color-mix(in oklab, var(--accent-2) 48%, transparent), transparent 70%),
+    radial-gradient(520px 340px at 58% 44%, color-mix(in oklab, #2bb3c0 26%, transparent), transparent 72%);
+  filter: blur(36px);
+  opacity: 0.55;
+}
+:root[data-theme='light'] .aurora { opacity: 0.4; }
+
+.lb-hero {
+  box-shadow:
+    0 50px 130px -50px color-mix(in oklab, var(--accent) 55%, black),
+    0 30px 80px -40px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+@keyframes rowIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.lb-row {
+  opacity: 0;
+  animation: rowIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.lb-row:hover { background: var(--surface-2) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .lb-row { opacity: 1; animation: none; }
 }

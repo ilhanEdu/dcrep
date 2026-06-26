@@ -6,7 +6,7 @@
 import { DEFAULT_TIERS } from '@dcrep/shared';
 import { COMPONENTS } from '@/lib/display';
 import { inviteUrl } from '@/lib/discord';
-import { HeroCard } from '@/components/landing/HeroCard';
+import { LeaderboardHero } from '@/components/landing/LeaderboardHero';
 import { ScoreDemo } from '@/components/landing/ScoreDemo';
 import { Reveal } from '@/components/landing/Reveal';
 import { CountUp } from '@/components/landing/CountUp';
@@ -22,36 +22,31 @@ export default function Home() {
   return (
     <main style={{ overflowX: 'hidden' }}>
       {/* ── Hero ───────────────────────────────────────────────── */}
-      <section style={{ position: 'relative', padding: '64px 24px 56px' }}>
-        <div className="bg-grid" style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
-        <div className="glow glow-accent" style={{ width: 540, height: 540, top: -180, left: -120 }} />
-        <div className="glow glow-violet" style={{ width: 460, height: 460, top: -120, right: -100 }} />
+      <section style={{ position: 'relative', padding: '72px 24px 72px', overflow: 'hidden' }}>
+        <div className="aurora" />
+        <div className="bg-grid" style={{ position: 'absolute', inset: 0, zIndex: 0, opacity: 0.6 }} />
 
-        <div className="hero-grid" style={{ maxWidth: 1080, margin: '0 auto' }}>
-          <div>
-            <span className="chip" style={{ background: 'var(--accent-soft)', color: 'var(--accent-2)', marginBottom: 22 }}>
-              <span className="dot" /> A reputation layer for Discord
-            </span>
-            <h1 className="display" style={{ fontSize: 'clamp(36px, 6vw, 62px)', fontWeight: 700, lineHeight: 1.03, margin: 0, letterSpacing: '-0.03em' }}>
-              Your best members
-              <br />
-              deserve <span className="gradient-text">better</span>.
-            </h1>
-            <p style={{ fontSize: 18, color: 'var(--text-2)', maxWidth: 520, margin: '22px 0 0', lineHeight: 1.55 }}>
-              dcRep scores contribution quality — not message count — so the people who actually carry your community
-              rise to the top. Tiers, archetypes, and roles, fully automated.
-            </p>
-            <div className="hero-cta" style={{ display: 'flex', gap: 12, marginTop: 30, flexWrap: 'wrap' }}>
-              <a className="btn btn-primary" href={inviteUrl()} style={{ padding: '13px 24px', fontSize: 15 }}>Add dcRep to your server</a>
-              <a className="btn btn-ghost" href="#try" style={{ padding: '13px 24px', fontSize: 15 }}>Score a message ↓</a>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 26, color: 'var(--text-3)', fontSize: 13 }}>
-              <span className="spectrum-line" style={{ width: 64 }} />
-              Seven tiers, from Observer to Legend
-            </div>
+        <div style={{ position: 'relative', zIndex: 1, maxWidth: 760, margin: '0 auto', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <span className="chip" style={{ background: 'color-mix(in oklab, var(--accent) 16%, transparent)', color: 'var(--accent-2)', border: '1px solid color-mix(in oklab, var(--accent) 30%, transparent)', marginBottom: 24 }}>
+            <span className="dot" /> A reputation layer for Discord
+          </span>
+          <h1 className="display" style={{ fontSize: 'clamp(38px, 6.4vw, 64px)', fontWeight: 700, lineHeight: 1.02, margin: 0, letterSpacing: '-0.035em' }}>
+            Your best members
+            <br />
+            deserve <span className="gradient-text">better</span>.
+          </h1>
+          <p style={{ fontSize: 18.5, color: 'var(--text-2)', maxWidth: 540, margin: '24px auto 0', lineHeight: 1.55 }}>
+            dcRep scores contribution quality — not message count — so the people who actually carry your community
+            rise to the top.
+          </p>
+          <div className="hero-cta" style={{ display: 'flex', gap: 12, marginTop: 32, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <a className="btn btn-primary" href={inviteUrl()} style={{ padding: '13px 26px', fontSize: 15 }}>Add dcRep to your server</a>
+            <a className="btn btn-ghost" href="#try" style={{ padding: '13px 26px', fontSize: 15 }}>Score a message ↓</a>
           </div>
+        </div>
 
-          <HeroCard />
+        <div style={{ position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'center', marginTop: 52 }}>
+          <LeaderboardHero />
         </div>
       </section>
 
