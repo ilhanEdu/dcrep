@@ -1,4 +1,4 @@
-import { boolean, jsonb, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, jsonb, pgTable, text, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
 import { planEnum, snowflake, timestamps } from './_shared';
 
 /** A Discord guild that has installed dcRep. */
@@ -15,6 +15,9 @@ export const servers = pgTable('servers', {
   /** Whether leaderboards are publicly visible. */
   leaderboardPublic: boolean('leaderboard_public').notNull().default(true),
   announcementChannelId: snowflake('announcement_channel_id'),
+  /** Platform-level block (rule violation). When set, the bot leaves/ignores the guild. */
+  blockedAt: timestamp('blocked_at', { withTimezone: true }),
+  blockReason: text('block_reason'),
   ...timestamps,
 });
 

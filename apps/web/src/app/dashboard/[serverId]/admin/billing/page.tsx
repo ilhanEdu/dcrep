@@ -1,50 +1,38 @@
 /**
- * Billing (§5.14) — current plan + upgrade/downgrade via Stripe Checkout.
+ * Billing — current plan + crypto checkout (USDC/Ethereum, USDT/BSC). Payments
+ * settle directly to the project wallet; access is granted after the on-chain
+ * transfer is verified. (Stripe remains wired but crypto is the primary path.)
  */
 
 import { db, getSubscription } from '@dcrep/db';
 import { requireAdmin } from '@/lib/session';
 import { ServerNav } from '@/components/ServerNav';
-import { PlanCards } from '@/components/PlanCards';
-import { planCardData } from '@/lib/plans';
-import { stripeConfigured } from '@/lib/stripe';
+import { CryptoCheckout } from '@/components/CryptoCheckout';
 
 export const dynamic = 'force-dynamic';
 
-export default async function BillingPage({
-  params,
-  searchParams,
-}: {
-  params: { serverId: string };
-  searchParams: { status?: string };
-}) {
+export default async function BillingPage({ params }: { params: { serverId: string } }) {
   const access = await requireAdmin(params.serverId);
   const sub = await getSubscription(db, access.server.id);
+  const active = sub.plan !== 'free' && (!sub.currentPeriodEnd || sub.currentPeriodEnd.getTime() > Date.now());
 
   return (
     <main className="page">
       <ServerNav serverId={params.serverId} serverName={access.server.name} active="admin" isMod={access.isMod} isAdmin={access.isAdmin} />
       <h2 className="display" style={{ fontSize: 22, fontWeight: 700, margin: '0 0 6px' }}>Billing</h2>
       <p style={{ color: 'var(--text-3)', marginTop: 0, marginBottom: 20 }}>
-        Current plan: <b style={{ color: 'var(--text)', textTransform: 'capitalize' }}>{sub.plan}</b>
-        {sub.currentPeriodEnd && ` · renews ${sub.currentPeriodEnd.toLocaleDateString()}`}
+        Current plan: <b style={{ color: active ? 'var(--good)' : 'var(--text)', textTransform: 'capitalize' }}>{sub.plan}</b>
+        {sub.currentPeriodEnd && sub.plan !== 'free' && ` · ${active ? 'active until' : 'expired'} ${sub.currentPeriodEnd.toLocaleDateString()}`}
       </p>
 
-      {searchParams.status === 'success' && (
-        <div className="card" style={{ borderColor: 'var(--good)', color: 'var(--good)', marginBottom: 16, fontSize: 14 }}>
-          Payment received — your plan will update once Stripe confirms the subscription.
-        </div>
-      )}
-      {searchParams.status === 'cancelled' && (
-        <div className="card" style={{ marginBottom: 16, fontSize: 14, color: 'var(--text-2)' }}>Checkout cancelled.</div>
-      )}
-      {!stripeConfigured() && (
-        <div className="card" style={{ marginBottom: 16, fontSize: 13, color: 'var(--warn)' }}>
-          Stripe isn&apos;t configured on this deployment — upgrades are disabled until <code>STRIPE_SECRET_KEY</code> is set.
-        </div>
-      )}
-
-      <PlanCards plans={planCardData()} serverId={params.serverId} currentPlan={sub.plan} />
+      <div style={{ display: 'grid', gap: 16, maxWidth: 560 }}>
+        <CryptoCheckout serverId={params.serverId} />
+        <p style={{ fontSize: 12, color: 'var(--text-3)', margin: 0 }}>
+          Plans are USD-priced and paid in stablecoins (1 USDC/USDT ≈ $1). Crypto subscriptions don&apos;t auto-renew —
+          pay again before expiry to extend; paying early stacks onto your remaining time. Compare features on the{' '}
+          <a href="/pricing" style={{ color: 'var(--accent)' }}>pricing page</a>.
+        </p>
+      </div>
     </main>
   );
 }

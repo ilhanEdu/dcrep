@@ -121,6 +121,20 @@ export const subscriptionStatusEnum = pgEnum('subscription_status', [
   'incomplete',
 ]);
 
+// ─── Crypto billing ──────────────────────────────────────────
+export const chainEnum = pgEnum('chain', ['ethereum', 'bsc']);
+
+export const billingPeriodEnum = pgEnum('billing_period', ['monthly', 'annual']);
+
+export const cryptoInvoiceStatusEnum = pgEnum('crypto_invoice_status', [
+  'pending',
+  'paid',
+  'expired',
+  'failed',
+]);
+
+export const promoKindEnum = pgEnum('promo_kind', ['percent', 'fixed', 'free_days']);
+
 export const auditActionEnum = pgEnum('audit_action', [
   'config_change',
   'manual_penalty',

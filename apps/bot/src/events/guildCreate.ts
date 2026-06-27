@@ -6,7 +6,7 @@
  */
 
 import { EmbedBuilder, PermissionsBitField, type Guild, type GuildTextBasedChannel } from 'discord.js';
-import { db, resolveServer } from '@dcrep/db';
+import { db, isGuildBlocked, resolveServer } from '@dcrep/db';
 import { guildInput } from '../lib/discord-map.js';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.xyz';
@@ -30,6 +30,14 @@ function firstPostableChannel(guild: Guild): GuildTextBasedChannel | null {
 
 export async function onGuildCreate(guild: Guild): Promise<void> {
   try {
+    // Refuse re-invites for servers blocked for rule violations.
+    const { blocked, reason } = await isGuildBlocked(db, guild.id);
+    if (blocked) {
+      console.log(`[guild] ${guild.id} is blocked${reason ? ` (${reason})` : ''} — leaving`);
+      await guild.leave().catch(() => {});
+      return;
+    }
+
     const server = await resolveServer(db, guildInput(guild));
     console.log(`[guild] joined ${guild.name} (${guild.id}) — awaiting setup`);
 

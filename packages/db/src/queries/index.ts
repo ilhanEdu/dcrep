@@ -7,4 +7,5 @@ export * from './profile';
 export * from './archetype-signals';
 export * from './anti-gaming';
 export * from './web';
+export * from './platform';
 export * from './recompute-queue';

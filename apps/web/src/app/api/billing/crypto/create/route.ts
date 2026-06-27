@@ -1,0 +1,106 @@
+import { NextResponse } from 'next/server';
+import type { Plan } from '@dcrep/shared';
+import { db, createCryptoInvoice } from '@dcrep/db';
+import { getServerAccess, getSession } from '@/lib/session';
+import { isSameOrigin } from '@/lib/security';
+import { rateLimit, sweep } from '@/lib/rate-limit';
+import { evaluatePromo } from '@/lib/promo';
+import {
+  CHAINS,
+  PAYOUT_WALLET,
+  PERIOD_DAYS,
+  formatTokenAmount,
+  priceCents,
+  toTokenBaseUnits,
+  type BillingPeriod,
+  type ChainKey,
+  type PaidPlan,
+} from '@/lib/crypto';
+
+export const runtime = 'nodejs';
+
+const PAID_PLANS: Plan[] = ['community', 'pro'];
+const INVOICE_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+export async function POST(req: Request) {
+  if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  sweep();
+  const session = await getSession();
+  if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!rateLimit(`crypto-create:${session.user.id}`, 15, 60_000).ok)
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
+
+  const body = (await req.json()) as {
+    serverId?: string;
+    plan?: Plan;
+    period?: BillingPeriod;
+    chain?: ChainKey;
+    promoCode?: string;
+  };
+  const { serverId } = body;
+  const plan = body.plan;
+  const period: BillingPeriod = body.period === 'annual' ? 'annual' : 'monthly';
+  const chainKey = body.chain;
+
+  if (!serverId || !plan || !PAID_PLANS.includes(plan))
+    return NextResponse.json({ error: 'Choose a valid plan.' }, { status: 400 });
+  if (!chainKey || !CHAINS[chainKey])
+    return NextResponse.json({ error: 'Choose a payment network.' }, { status: 400 });
+
+  const access = await getServerAccess(serverId);
+  if (!access || !access.isAdmin)
+    return NextResponse.json({ error: 'Admin permission required' }, { status: 403 });
+
+  const chain = CHAINS[chainKey];
+  const base = priceCents(plan as PaidPlan, period);
+  let amountCents = base;
+  let discountCents = 0;
+  let periodDays = PERIOD_DAYS[period];
+  let promoCodeId: string | null = null;
+
+  const codeRaw = body.promoCode?.trim();
+  if (codeRaw) {
+    const effect = await evaluatePromo(codeRaw, plan, session.user.id, base);
+    if (!effect.ok) return NextResponse.json({ error: effect.error }, { status: 400 });
+    discountCents = effect.discountCents;
+    amountCents = base - discountCents;
+    periodDays += effect.bonusDays;
+    promoCodeId = effect.promo?.id ?? null;
+  }
+
+  // Stablecoin: $0 invoices are not payable on-chain — require a positive amount.
+  if (amountCents <= 0)
+    return NextResponse.json({ error: 'Promo reduces price to $0 — nothing to pay.' }, { status: 400 });
+
+  const expectedTokenAmount = toTokenBaseUnits(amountCents, chain.decimals);
+  const expiresAt = new Date(Date.now() + INVOICE_TTL_MS);
+
+  const invoice = await createCryptoInvoice(db, {
+    serverId: access.server.id,
+    plan,
+    period,
+    periodDays,
+    chain: chainKey,
+    token: chain.token,
+    toAddress: PAYOUT_WALLET,
+    amountUsdCents: amountCents,
+    discountUsdCents: discountCents,
+    expectedTokenAmount,
+    promoCodeId,
+    expiresAt,
+    createdByDiscordId: session.user.id,
+  });
+
+  return NextResponse.json({
+    invoiceId: invoice.id,
+    chain: chain.key,
+    chainLabel: chain.label,
+    token: chain.token,
+    toAddress: PAYOUT_WALLET,
+    amountUsd: (amountCents / 100).toFixed(2),
+    amountToken: formatTokenAmount(expectedTokenAmount, chain.decimals),
+    discountUsd: (discountCents / 100).toFixed(2),
+    periodDays,
+    expiresAt: expiresAt.toISOString(),
+  });
+}

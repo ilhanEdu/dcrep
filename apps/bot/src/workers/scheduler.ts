@@ -13,6 +13,7 @@ import { runDecay } from './decay-worker.js';
 import { runArchetypes } from './archetype-worker.js';
 import { runCleanup } from './cleanup-worker.js';
 import { runBackfillPoll, runWeeklyDigest, runWelcomePoll } from './digest-worker.js';
+import { enforceBlocks, runExpiryDowngrade } from './billing-worker.js';
 import { flushDailySummaries } from '../utils/dm-notifier.js';
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -30,6 +31,7 @@ let lastDigestRun = 0;
 async function dailyTick(client: Client): Promise<void> {
   await safe('decay', () => runDecay());
   await safe('cleanup', () => runCleanup());
+  await safe('plan-expiry', () => runExpiryDowngrade());
   await safe('dm-summary', async () => {
     await flushDailySummaries(client);
     return 'flushed';
@@ -61,7 +63,13 @@ export function startScheduler(client: Client): void {
   welcomeTimer = setInterval(() => {
     void safe('welcome', () => runWelcomePoll(client));
     void safe('backfill', () => runBackfillPoll(client));
+    void safe('blocklist', () => enforceBlocks(client));
   }, WELCOME_POLL_MS);
+  // Run plan-expiry + blocklist once shortly after boot (don't wait a full day).
+  setTimeout(() => {
+    void safe('plan-expiry', () => runExpiryDowngrade());
+    void safe('blocklist', () => enforceBlocks(client));
+  }, 10_000);
   heartbeatTimer = setInterval(() => void heartbeat(client), HEARTBEAT_MS);
   console.log('[scheduler] started (daily tick; weekly digest; archetypes ~monthly; welcome poll 60s; heartbeat 15m)');
 }
