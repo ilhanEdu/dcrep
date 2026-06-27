@@ -37,7 +37,7 @@ export function PlanCards({
     }
     if (plan === 'free') return;
     if (plan === 'enterprise') {
-      window.location.href = 'mailto:sales@dcrep.app?subject=dcRep Enterprise';
+      window.location.href = 'mailto:sales@dcrep.xyz?subject=dcRep Enterprise';
       return;
     }
     setLoading(plan);

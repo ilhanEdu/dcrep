@@ -7,7 +7,7 @@ const body = Hanken_Grotesk({ subsets: ['latin'], variable: '--font-body', displ
 const display = Space_Grotesk({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.app';
+const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.xyz';
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),

@@ -35,3 +35,5 @@ yarn-error.log*
 
 # drizzle
 drizzle/.migrations.lock
+.vercel
+.env*

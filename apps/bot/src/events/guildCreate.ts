@@ -9,7 +9,7 @@ import { EmbedBuilder, PermissionsBitField, type Guild, type GuildTextBasedChann
 import { db, resolveServer } from '@dcrep/db';
 import { guildInput } from '../lib/discord-map.js';
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.app';
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.xyz';
 
 /** First channel where the bot can post — prefer the server's system channel. */
 function firstPostableChannel(guild: Guild): GuildTextBasedChannel | null {

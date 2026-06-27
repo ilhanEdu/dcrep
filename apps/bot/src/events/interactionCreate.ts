@@ -39,7 +39,7 @@ async function maybeOnboard(interaction: ChatInputCommandInteraction): Promise<v
   if (onboarded.includes(interaction.guildId)) return;
 
   await markOnboarded(db, interaction.user.id, interaction.guildId);
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.app';
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.xyz';
   const embed = new EmbedBuilder()
     .setColor(0x5865f2)
     .setTitle('👋 Welcome to dcRep')

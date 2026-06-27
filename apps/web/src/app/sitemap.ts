@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { DOCS_FLAT, hrefFor } from './docs/nav';
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.app';
+const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.xyz';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   // Static marketing surfaces. Profile/leaderboard pages are per-entity and
