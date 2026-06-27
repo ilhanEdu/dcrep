@@ -5,12 +5,14 @@
 
 import { db, getMemberAvatar } from '@dcrep/db';
 import { getSession } from '@/lib/session';
+import { isPlatformAdmin } from '@/lib/platform-admin';
 import { avatarStyle, avatarUrl, initials } from '@/lib/display';
 import { NotificationsBell } from './NotificationsBell';
 
 export async function Header() {
   const session = await getSession();
   const user = session?.user;
+  const showAdmin = isPlatformAdmin(user?.id);
 
   // Prefer the avatar from the session; fall back to the DB for sessions minted
   // before the avatar was carried in the token (so it's never stuck on initials).
@@ -31,6 +33,7 @@ export async function Header() {
         <a className="navlink" href="/docs">Docs</a>
         <a className="navlink" href="/pricing">Pricing</a>
         {user && <a className="navlink" href="/dashboard">Dashboard</a>}
+        {showAdmin && <a className="navlink" href="/admin" style={{ color: 'var(--accent)' }}>Admin</a>}
       </nav>
       <div style={{ flex: 1 }} />
       {user ? (
