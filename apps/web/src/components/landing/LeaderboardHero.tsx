@@ -11,7 +11,7 @@ interface Row {
 }
 
 const ROWS: Row[] = [
-  { user: 'satoshi.eth', avatar: '/demo-satoshi.png', tier: 'Legend', color: '#e0c64a', score: 948 },
+  { user: 'satoshi.eth', avatar: '/demo-satoshi.png', tier: 'Legend', color: '#e0c64a', score: 911 },
   { user: 'jaywhale', avatar: '/demo-whale.png', tier: 'Veteran', color: '#a06bd4', score: 612 },
   { user: '0xmaxi', avatar: '/demo-degen.png', tier: 'Trusted', color: '#2bb3c0', score: 431 },
   { user: 'mev.eth', avatar: '/demo-mev.png', tier: 'Regular', color: '#3aa675', score: 278 },
@@ -61,8 +61,11 @@ export function LeaderboardHero() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 8px 14px' }}>
           <span className="eyebrow" style={{ fontSize: 11 }}>Top reputation</span>
           <span style={{ fontSize: 12, color: 'var(--text-3)' }}>· Crypto Alchemy</span>
-          <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--good)' }}>
-            <span className="dot" style={{ width: 6, height: 6 }} /> live
+          <span
+            title="An illustrative example — not a live server"
+            style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: 'var(--text-3)', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase' }}
+          >
+            Sample
           </span>
         </div>
 

@@ -3,7 +3,13 @@
  */
 
 import { SlashCommandBuilder } from 'discord.js';
-import { antiGamingFlags, db, resolveContext } from '@dcrep/db';
+import {
+  antiGamingFlags,
+  db,
+  memberReportGuard,
+  MEMBER_REPORT_WINDOW_MIN,
+  resolveContext,
+} from '@dcrep/db';
 import type { FlagType } from '@dcrep/shared';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { contextFor, type Command } from './_shared.js';
@@ -36,6 +42,26 @@ export const modflagCommand: Command = {
     const targetUser = interaction.options.getUser('user', true);
     const target = await resolveContext(db, guildInput(interaction.guild), userInput(targetUser));
     const flagType = interaction.options.getString('type', true) as FlagType;
+
+    if (target.serverMember.id === reporter.serverMember.id) {
+      await interaction.editReply({ content: "You can't report yourself." });
+      return;
+    }
+
+    // Keep the mod queue clean: no duplicate pending reports, and a per-reporter cap.
+    const guard = await memberReportGuard(db, reporter.serverMember.id, target.serverMember.id);
+    if (guard === 'duplicate') {
+      await interaction.editReply({
+        content: `You already have a pending report about **${targetUser.username}** — the moderators will review it.`,
+      });
+      return;
+    }
+    if (guard === 'rate_limited') {
+      await interaction.editReply({
+        content: `You've filed several reports recently. Please wait a few minutes (up to ${MEMBER_REPORT_WINDOW_MIN}) before reporting again.`,
+      });
+      return;
+    }
 
     await db.insert(antiGamingFlags).values({
       serverId: reporter.server.id,

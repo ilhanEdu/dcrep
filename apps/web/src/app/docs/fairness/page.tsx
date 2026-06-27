@@ -14,7 +14,8 @@ export default function Fairness() {
       </p>
 
       <div className="docs-callout">
-        <span>🛡️</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/shield-3d.png" alt="" width={20} height={20} style={{ width: 20, height: 20, display: 'block' }} />
         <span>
           We describe <strong>what</strong> dcRep detects, but not the exact thresholds and timing
           windows — publishing those would just be a cheat sheet. The detectors are tuned to catch
@@ -26,7 +27,7 @@ export default function Fairness() {
       <table className="docs-table">
         <thead><tr><th>Pattern</th><th>What it is</th><th>What happens</th></tr></thead>
         <tbody>
-          <tr><td><strong>Reaction trading</strong></td><td>Two people repeatedly reacting to each other to farm validation</td><td>Those reactions lose most of their weight</td></tr>
+          <tr><td><strong>Reaction trading</strong></td><td>Two people — or a rotating group of three or more — repeatedly reacting to each other to farm validation</td><td>The exchanged reactions lose most of their weight</td></tr>
           <tr><td><strong>Endorsement rings</strong></td><td>Groups endorsing each other in a closed loop</td><td>Reciprocal endorsements are zeroed; the ring goes on cooldown</td></tr>
           <tr><td><strong>Sybil accounts</strong></td><td>Fresh or empty accounts created to boost a target</td><td>Their endorsements carry little to no weight</td></tr>
           <tr><td><strong>Spam bursts</strong></td><td>Rapid-fire short messages to fake activity</td><td>Penalty plus a short cooldown (off-topic channels are exempt)</td></tr>
@@ -48,7 +49,7 @@ export default function Fairness() {
       <h2>An immutable trail</h2>
       <p>
         Every moderator and admin action — endorsements, penalties, config changes, resets — is
-        written to an audit log that can&rsquo;t be edited or deleted after the fact. That keeps the
+        written to an append-only audit log whose entries can&rsquo;t be altered after the fact. That keeps the
         people with power over scores accountable too, and self-dealing (an admin inflating their
         own score) is structurally blocked.
       </p>

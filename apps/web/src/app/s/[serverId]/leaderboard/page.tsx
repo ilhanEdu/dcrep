@@ -127,8 +127,16 @@ export default async function LeaderboardPage({ params, searchParams }: PageProp
   );
 }
 
+/** Days since a member was last active, or null if unknown / recently active. */
+function inactiveDays(lastActive: Date | null): number | null {
+  if (!lastActive) return null;
+  const days = Math.floor((Date.now() - new Date(lastActive).getTime()) / 86_400_000);
+  return days >= 14 ? days : null;
+}
+
 function LeaderboardItem({ row }: { row: LeaderboardRow }) {
   const medal = row.rank <= 3;
+  const stale = inactiveDays(row.lastActive);
   return (
     <li>
       <a
@@ -145,8 +153,19 @@ function LeaderboardItem({ row }: { row: LeaderboardRow }) {
           {row.rank}
         </span>
         <Avatar id={row.discordUserId} username={row.username} avatar={row.avatar} size={38} />
-        <span style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 14.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {row.username}
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, overflow: 'hidden' }}>
+          <span style={{ fontWeight: 600, fontSize: 14.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {row.username}
+          </span>
+          {stale !== null && (
+            <span
+              className="chip"
+              title={`No activity in ${stale} days — standing is held by tier-floor protection`}
+              style={{ flex: 'none', background: 'var(--surface-2)', color: 'var(--text-3)', border: '1px solid var(--border)', fontSize: 11, fontWeight: 600 }}
+            >
+              inactive {stale}d
+            </span>
+          )}
         </span>
         <TierChip tier={row.tier} />
         <span className="mono" style={{ fontSize: 16, fontWeight: 600, width: 56, textAlign: 'right' }}>{row.score}</span>

@@ -6,6 +6,7 @@ import {
   detectDuplicate,
   detectFakeHelpful,
   detectModAbuse,
+  detectReactionRing,
   detectReactionTrading,
   detectSpamBurst,
   detectSybilClusters,
@@ -53,6 +54,30 @@ describe('reaction trading', () => {
       events.push({ reactorId: 'Y', authorId: 'X', at: minsAgo(i + 0.1) });
     }
     expect(scanReactionPairs(events, now).length).toBe(1);
+  });
+
+  it('detectReactionRing catches a rotating A→B→C→A ring that pairwise misses', () => {
+    const events: ReactionEvent[] = [];
+    for (let i = 0; i < 3; i++) {
+      events.push({ reactorId: 'A', authorId: 'B', at: minsAgo(i) });
+      events.push({ reactorId: 'B', authorId: 'C', at: minsAgo(i + 0.1) });
+      events.push({ reactorId: 'C', authorId: 'A', at: minsAgo(i + 0.2) });
+    }
+    // No pair is mutual, so pairwise detection stays silent…
+    expect(scanReactionPairs(events, now).length).toBe(0);
+    // …but the ring scan flags the closed loop and down-weights it.
+    const r = detectReactionRing(events, now);
+    expect(r.flagged).toBe(true);
+    expect(r.action.weightMultiplier).toBe(0.1);
+    expect((r.involvedMemberIds as string[]).sort()).toEqual(['A', 'B', 'C']);
+  });
+
+  it('detectReactionRing leaves a popular author (no closed loop) alone', () => {
+    const events: ReactionEvent[] = [];
+    for (const fan of ['A', 'B', 'C', 'D']) {
+      for (let i = 0; i < 4; i++) events.push({ reactorId: fan, authorId: 'STAR', at: minsAgo(i) });
+    }
+    expect(detectReactionRing(events, now).flagged).toBe(false);
   });
 });
 

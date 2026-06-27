@@ -3,7 +3,7 @@
  * /admin config — link to the web config dashboard
  */
 
-import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { and, count, eq } from 'drizzle-orm';
 import { contributions, db, serverMembers } from '@dcrep/db';
 import { contextFor, isAdmin, type Command } from './_shared.js';
@@ -14,6 +14,8 @@ export const adminCommand: Command = {
   data: new SlashCommandBuilder()
     .setName('admin')
     .setDescription('Server admin tools')
+    // Hide from non-admins in the Discord UI (isAdmin still enforces at runtime).
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addSubcommand((s) => s.setName('status').setDescription('Server reputation health'))
     .addSubcommand((s) => s.setName('config').setDescription('Open the configuration dashboard')),
   async execute(interaction) {

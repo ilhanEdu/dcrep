@@ -101,7 +101,7 @@ export default function Home() {
             <div className="eyebrow">See it think</div>
             <h2 className="section-title">Watch dcRep score a message.</h2>
             <p className="section-sub" style={{ margin: '14px auto 0' }}>
-              Quality comes from the message itself — depth, code, links, structure. Pick a sample and watch it read.
+              Quality comes from the message itself — depth, code, links, structure. Pick a sample, or type your own, and watch it read.
             </p>
           </div>
         </Reveal>
@@ -174,7 +174,14 @@ export default function Home() {
             <div className="glow glow-accent" style={{ width: 320, height: 320, bottom: -160, right: -120, opacity: 0.35 }} />
             <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 28, alignItems: 'center' }}>
               <div>
-                <div style={{ fontSize: 30, marginBottom: 10 }}>🛡️</div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/shield-3d.png"
+                  alt=""
+                  width={44}
+                  height={44}
+                  style={{ width: 44, height: 44, marginBottom: 10, display: 'block' }}
+                />
                 <div className="eyebrow">Fairness</div>
                 <h2 className="section-title" style={{ fontSize: 'clamp(24px, 3.4vw, 34px)' }}>Built to resist gaming.</h2>
                 <p style={{ color: 'var(--text-2)', fontSize: 16, lineHeight: 1.6, marginTop: 12 }}>

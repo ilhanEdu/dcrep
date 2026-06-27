@@ -7,9 +7,9 @@ const TIERS: [string, string, string][] = [
   ['Contributor', '100', 'Starting to add value regularly'],
   ['Regular', '250', 'A dependable, recognized participant'],
   ['Trusted', '400', 'Consistently helpful and well-regarded'],
-  ['Veteran', '600', 'A long-standing, high-signal member'],
-  ['Expert', '800', 'A go-to authority in the community'],
-  ['Legend', '950', 'The very top of the server'],
+  ['Veteran', '550', 'A long-standing, high-signal member'],
+  ['Expert', '720', 'A go-to authority in the community'],
+  ['Legend', '870', 'The very top of the server'],
 ];
 
 export default function Tiers() {

@@ -36,6 +36,8 @@ export interface LeaderboardRow {
   score: number;
   tier: Tier;
   rank: number;
+  /** Last activity timestamp — lets the UI mark tier-floored, now-quiet members. */
+  lastActive: Date | null;
 }
 
 /** Top reputation leaderboard (opt-out excluded). */
@@ -57,6 +59,7 @@ export async function getLeaderboard(
         avatar: members.avatar,
         score: serverMembers.score,
         tier: serverMembers.tier,
+        lastActive: serverMembers.lastActive,
         endorsements: sql<number>`count(${endorsements.id})`.as('endorsements'),
       })
       .from(serverMembers)
@@ -86,6 +89,7 @@ export async function getLeaderboard(
         avatar: members.avatar,
         score: serverMembers.score,
         tier: serverMembers.tier,
+        lastActive: serverMembers.lastActive,
       })
       .from(serverMembers)
       .innerJoin(members, eq(serverMembers.memberId, members.id))
@@ -117,6 +121,7 @@ export async function getLeaderboard(
         avatar: members.avatar,
         score: serverMembers.score,
         tier: serverMembers.tier,
+        lastActive: serverMembers.lastActive,
         delta: sql<number>`(${serverMembers.score} - coalesce(${oldest}, ${serverMembers.score}))`.as('delta'),
       })
       .from(serverMembers)
@@ -145,6 +150,7 @@ export async function getLeaderboard(
       avatar: members.avatar,
       score: serverMembers.score,
       tier: serverMembers.tier,
+      lastActive: serverMembers.lastActive,
     })
     .from(serverMembers)
     .innerJoin(members, eq(serverMembers.memberId, members.id))

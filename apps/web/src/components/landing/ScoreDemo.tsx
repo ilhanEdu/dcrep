@@ -36,22 +36,56 @@ const SAMPLES: Sample[] = [
   },
 ];
 
-/** Analyze a message the way dcRep's Quality component does. */
+/**
+ * A simplified preview of dcRep's Quality component, using the same constants
+ * as the live engine (substance base, +18 code, +6/link, +12 steps, length
+ * curve). The demo message sits in a help channel, so a strong answer earns
+ * full credit — exactly as the real engine's channel weighting intends.
+ */
 function analyze(text: string) {
-  const len = text.trim().length;
-  const hasCode = /```|`[^`]+`/.test(text);
-  const hasLink = /https?:\/\//.test(text);
-  const hasSteps = /(^|\n)\s*(\d+\.|[-*•])\s/.test(text);
-  const lowEffort = len < 16 && !hasCode && !hasLink;
+  const trimmed = text.trim();
+  const len = trimmed.length;
 
-  const lenPts = Math.min(40, Math.round((len / 90) * 40));
+  // Empty (e.g. the custom box before anyone types) — neutral, not low-effort.
+  if (len === 0) {
+    return {
+      signals: [
+        { label: 'Length & substance', on: false, pts: 0 },
+        { label: 'Code / config block', on: false, pts: 0 },
+        { label: 'Link to a source', on: false, pts: 0 },
+        { label: 'Steps / structure', on: false, pts: 0 },
+      ],
+      q: 0,
+    };
+  }
+
+  const hasCode = /```|`[^`]+`/.test(text);
+  const linkCount = (text.match(/https?:\/\//g) ?? []).length;
+  const hasSteps = /(^|\n)\s*\d+\.\s/.test(text);
+  const hasList = /(^|\n)\s*[-*•]\s/.test(text);
+  const substantive = len >= 80; // QUALITY.substanceThreshold
+
+  // Bare low-effort utterances ("gm", "wen moon") are damped to a floor.
+  const lowEffort = !hasCode && linkCount === 0 && len < 16;
+  if (lowEffort) {
+    return {
+      signals: [
+        { label: `${len} characters`, on: false, pts: 0 },
+        { label: 'Low-effort pattern — damped', on: true, pts: 8 },
+      ],
+      q: 8, // QUALITY.baseLowEffort
+    };
+  }
+
+  // Substance base + length curve (full credit by 600 chars, max +12).
+  const base = substantive ? 45 : 14; // baseSubstance / baseLowEffort+6
+  const lenBonus = Math.round(Math.min(len / 600, 1) * 12);
   const signals = [
-    { label: `${len} characters`, on: len >= 80, pts: lenPts },
-    { label: 'Code / config block', on: hasCode, pts: hasCode ? 28 : 0 },
-    { label: 'Link to a source', on: hasLink, pts: hasLink ? 16 : 0 },
-    { label: 'Steps / structure', on: hasSteps, pts: hasSteps ? 16 : 0 },
+    { label: `${len} characters`, on: substantive, pts: base + lenBonus },
+    { label: 'Code / config block', on: hasCode, pts: hasCode ? 18 : 0 },
+    { label: 'Link to a source', on: linkCount > 0, pts: Math.min(linkCount, 3) * 6 },
+    { label: 'Steps / structure', on: hasSteps || hasList, pts: hasSteps ? 12 : hasList ? 8 : 0 },
   ];
-  if (lowEffort) signals.push({ label: 'Low-effort pattern', on: true, pts: -20 });
 
   const q = Math.max(0, Math.min(100, signals.reduce((s, x) => s + x.pts, 0)));
   return { signals, q };
@@ -69,17 +103,30 @@ function renderMessage(text: string): ReactNode {
   );
 }
 
+const CUSTOM_ID = 'custom';
+const MAX_CUSTOM = 600;
+
 export function ScoreDemo() {
   const [active, setActive] = useState('answer');
+  const [custom, setCustom] = useState('');
   const [fill, setFill] = useState(0);
-  const sample = SAMPLES.find((s) => s.id === active)!;
-  const { signals, q } = analyze(sample.text);
+  const isCustom = active === CUSTOM_ID;
+  const sample = SAMPLES.find((s) => s.id === active);
+  const text = isCustom ? custom : (sample?.text ?? '');
+  const { signals, q } = analyze(text);
 
+  // Animate from 0 when switching tabs (gives each sample a "reading" beat).
   useEffect(() => {
     setFill(0);
     const t = setTimeout(() => setFill(q), 80);
     return () => clearTimeout(t);
-  }, [active, q]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+
+  // While typing in the custom box, track the score live (CSS smooths the bar).
+  useEffect(() => {
+    if (isCustom) setFill(q);
+  }, [q, isCustom]);
 
   const tone = q >= 70 ? 'var(--good)' : q >= 35 ? 'var(--accent-2)' : 'var(--text-3)';
 
@@ -88,34 +135,58 @@ export function ScoreDemo() {
       {/* Left: the channel + message */}
       <div style={{ padding: 22, borderRight: '1px solid var(--border)', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 18 }}>
-          {SAMPLES.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => setActive(s.id)}
-              className="chip"
-              style={
-                s.id === active
-                  ? { background: 'var(--accent-soft)', color: 'var(--accent-2)', border: '1px solid transparent', cursor: 'pointer' }
-                  : { background: 'var(--surface-2)', color: 'var(--text-2)', border: '1px solid var(--border)', fontWeight: 600, cursor: 'pointer' }
-              }
-            >
-              {s.label}
-            </button>
-          ))}
+          {[...SAMPLES, { id: CUSTOM_ID, label: '✍️ Your message' }].map((s) => {
+            const on = s.id === active;
+            return (
+              <button
+                key={s.id}
+                onClick={() => setActive(s.id)}
+                className="chip"
+                style={
+                  on
+                    ? { background: 'var(--accent-soft)', color: 'var(--accent-2)', border: '1px solid transparent', cursor: 'pointer' }
+                    : { background: 'var(--surface-2)', color: 'var(--text-2)', border: '1px solid var(--border)', fontWeight: 600, cursor: 'pointer' }
+                }
+              >
+                {s.label}
+              </button>
+            );
+          })}
         </div>
 
-        <div style={{ fontSize: 11.5, color: 'var(--text-3)', fontWeight: 600, marginBottom: 12 }}># general · Crypto Alchemy</div>
+        <div style={{ fontSize: 11.5, color: 'var(--text-3)', fontWeight: 600, marginBottom: 12 }}># help · Crypto Alchemy</div>
 
         <div style={{ display: 'flex', gap: 12 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={sample.avatar} alt={sample.user} width={40} height={40} style={{ width: 40, height: 40, borderRadius: '50%', flex: 'none', display: 'block' }} />
-          <div style={{ minWidth: 0 }}>
+          <img src={isCustom ? '/demo-avatar.png' : sample!.avatar} alt="" width={40} height={40} style={{ width: 40, height: 40, borderRadius: '50%', flex: 'none', display: 'block' }} />
+          <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 13.5, fontWeight: 700, marginBottom: 5 }}>
-              {sample.user} <span style={{ color: 'var(--text-3)', fontWeight: 400, fontSize: 11.5 }}>today</span>
+              {isCustom ? 'you' : sample!.user} <span style={{ color: 'var(--text-3)', fontWeight: 400, fontSize: 11.5 }}>today</span>
             </div>
-            <div style={{ fontSize: 14, color: 'var(--text)', whiteSpace: 'pre-wrap', lineHeight: 1.6, wordBreak: 'break-word' }}>
-              {renderMessage(sample.text)}
-            </div>
+            {isCustom ? (
+              <>
+                <textarea
+                  value={custom}
+                  onChange={(e) => setCustom(e.target.value.slice(0, MAX_CUSTOM))}
+                  rows={5}
+                  placeholder="Type a message — drop in a code block, a link, or numbered steps and watch the score react."
+                  aria-label="Type a message to score"
+                  style={{
+                    width: '100%', resize: 'vertical', minHeight: 96,
+                    background: 'var(--surface-2)', color: 'var(--text)',
+                    border: '1px solid var(--border)', borderRadius: 10, padding: '10px 12px',
+                    fontSize: 14, lineHeight: 1.6, fontFamily: 'inherit', outline: 'none',
+                  }}
+                />
+                <div className="mono" style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6, textAlign: 'right' }}>
+                  {custom.trim().length}/{MAX_CUSTOM}
+                </div>
+              </>
+            ) : (
+              <div style={{ fontSize: 14, color: 'var(--text)', whiteSpace: 'pre-wrap', lineHeight: 1.6, wordBreak: 'break-word' }}>
+                {renderMessage(sample!.text)}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -157,7 +228,8 @@ export function ScoreDemo() {
           ))}
         </div>
         <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 18, marginBottom: 0, lineHeight: 1.55 }}>
-          Quality is 35% of the score — Validation, Impact &amp; Consistency build on top.
+          A simplified preview of Quality (35% of the score). The live engine also weighs the
+          channel it&apos;s posted in, plus Validation, Impact &amp; Consistency.
         </p>
       </div>
     </div>

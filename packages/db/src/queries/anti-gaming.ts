@@ -44,6 +44,55 @@ export async function recordFlag(db: Database, input: RecordFlagInput): Promise<
   return row!.id;
 }
 
+// ─── Member report guard (/modflag abuse control) ──────────────
+
+/** How many member reports one reporter may file within the window. */
+export const MEMBER_REPORT_WINDOW_MIN = 10;
+export const MEMBER_REPORT_MAX_PER_WINDOW = 3;
+
+export type MemberReportGuard = 'ok' | 'duplicate' | 'rate_limited';
+
+/**
+ * Gate a `/modflag` member report before it's written:
+ *  - `duplicate`    — this reporter already has a pending report on this target.
+ *  - `rate_limited` — this reporter filed too many reports in the window.
+ *  - `ok`           — safe to record.
+ *
+ * Keeps trolls from flooding the mod queue. Member reports never touch a score
+ * directly, so this is purely queue-hygiene.
+ */
+export async function memberReportGuard(
+  db: Database,
+  reporterServerMemberId: string,
+  targetServerMemberId: string,
+): Promise<MemberReportGuard> {
+  const isMemberReport = sql`${antiGamingFlags.evidence}->>'source' = 'member_report'`;
+  const byReporter = sql`${antiGamingFlags.evidence}->>'reportedBy' = ${reporterServerMemberId}`;
+
+  const [dupe] = await db
+    .select({ id: antiGamingFlags.id })
+    .from(antiGamingFlags)
+    .where(
+      and(
+        eq(antiGamingFlags.status, 'pending'),
+        isMemberReport,
+        byReporter,
+        sql`${antiGamingFlags.involvedMemberIds} @> ${JSON.stringify([targetServerMemberId])}::jsonb`,
+      ),
+    )
+    .limit(1);
+  if (dupe) return 'duplicate';
+
+  const since = new Date(Date.now() - MEMBER_REPORT_WINDOW_MIN * 60_000);
+  const counted = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(antiGamingFlags)
+    .where(and(isMemberReport, byReporter, gte(antiGamingFlags.createdAt, since)));
+  if ((counted[0]?.count ?? 0) >= MEMBER_REPORT_MAX_PER_WINDOW) return 'rate_limited';
+
+  return 'ok';
+}
+
 export interface AutoPenaltyInput {
   serverMemberId: string;
   type: PenaltyType;

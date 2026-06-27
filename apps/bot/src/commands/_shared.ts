@@ -36,9 +36,8 @@ export function isAdmin(interaction: ChatInputCommandInteraction): boolean {
 }
 
 export function isMod(interaction: ChatInputCommandInteraction): boolean {
-  return (
-    interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages) ??
-    interaction.memberPermissions?.has(PermissionFlagsBits.ModerateMembers) ??
-    false
-  );
+  const perms = interaction.memberPermissions;
+  if (!perms) return false;
+  // A mod is anyone who can Manage Messages OR Moderate Members (timeout).
+  return perms.has(PermissionFlagsBits.ManageMessages) || perms.has(PermissionFlagsBits.ModerateMembers);
 }

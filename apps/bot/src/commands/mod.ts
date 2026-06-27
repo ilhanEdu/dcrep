@@ -7,7 +7,7 @@
  * immutable audit log.
  */
 
-import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
+import { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits } from 'discord.js';
 import { and, desc, eq } from 'drizzle-orm';
 import { VALIDATION } from '@dcrep/scoring';
 import {
@@ -28,6 +28,11 @@ export const modCommand: Command = {
   data: new SlashCommandBuilder()
     .setName('mod')
     .setDescription('Moderator tools')
+    // Hide from non-mods in the Discord UI. Discord's default permission is an
+    // AND of the bits given, so we gate on Manage Messages (the common mod perm);
+    // isMod() still authorizes Moderate-Members-only mods at runtime, and admins
+    // can widen visibility per-command under Server Settings → Integrations.
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
     .addSubcommand((s) =>
       s
         .setName('endorse')

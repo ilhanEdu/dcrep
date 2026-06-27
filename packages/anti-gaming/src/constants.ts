@@ -10,6 +10,10 @@ export const REACTION_TRADING = {
   reducedWeight: 0.1,
   /** Reactions exchanged within this many seconds count as "immediate". */
   immediateSeconds: 60,
+  /** Rotating-ring detection: minimum members in a closed reaction loop. */
+  ringMinNodes: 3,
+  /** A reactor→author direction must reach this count to be a "strong" edge. */
+  ringMinEdgeCount: 3,
 } as const;
 
 export const ENDORSEMENT_RING = {

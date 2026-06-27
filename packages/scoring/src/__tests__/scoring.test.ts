@@ -290,13 +290,14 @@ describe('decay', () => {
   });
 
   it('respects tier-floor protection', () => {
+    const veteran = DEFAULT_TIERS[4]!; // veteran tier — floor = its minScore
     const r = applyDecay({
-      currentScore: 605,
+      currentScore: veteran.minScore + 5,
       lastActiveAt: new Date('2026-01-01T00:00:00Z'),
       now,
-      highestTierEverHeld: DEFAULT_TIERS[4], // veteran @ 600
+      highestTierEverHeld: veteran,
     });
-    expect(r.newScore).toBe(600);
+    expect(r.newScore).toBe(veteran.minScore);
     expect(r.floored).toBe(true);
   });
 
