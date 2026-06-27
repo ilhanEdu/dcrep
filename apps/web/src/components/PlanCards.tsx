@@ -31,8 +31,15 @@ export function PlanCards({
   const [error, setError] = useState<string | null>(null);
 
   async function choose(plan: string) {
+    if (plan === 'enterprise' && !serverId) {
+      window.location.href = 'mailto:sales@dcrep.xyz?subject=dcRep Enterprise';
+      return;
+    }
     if (!serverId) {
-      window.location.href = '/login?callbackUrl=/dashboard';
+      // Public pricing page: send to the dashboard to pick a server, then its
+      // Billing page has the crypto checkout. (Dashboard redirects to login if
+      // not signed in.)
+      window.location.href = '/dashboard';
       return;
     }
     if (plan === 'free') return;
@@ -89,7 +96,7 @@ export function PlanCards({
                 disabled={current || loading === p.plan}
                 onClick={() => choose(p.plan)}
               >
-                {current ? 'Current plan' : loading === p.plan ? 'Starting…' : p.plan === 'free' ? 'Get started' : p.plan === 'enterprise' ? 'Contact sales' : 'Upgrade'}
+                {current ? 'Current plan' : loading === p.plan ? 'Starting…' : p.plan === 'free' ? 'Get started' : p.plan === 'enterprise' ? 'Contact sales' : !serverId ? 'Choose a server →' : 'Upgrade'}
               </button>
             </div>
           );
