@@ -13,7 +13,7 @@ import { runDecay } from './decay-worker.js';
 import { runArchetypes } from './archetype-worker.js';
 import { runCleanup } from './cleanup-worker.js';
 import { runBackfillPoll, runWeeklyDigest, runWelcomePoll } from './digest-worker.js';
-import { enforceBlocks, runExpiryDowngrade } from './billing-worker.js';
+import { enforceBlocks, runExpiryDowngrade, runMemberCapNotices } from './billing-worker.js';
 import { flushDailySummaries } from '../utils/dm-notifier.js';
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -39,6 +39,7 @@ async function dailyTick(client: Client): Promise<void> {
   if (Date.now() - lastDigestRun >= DIGEST_INTERVAL_MS) {
     lastDigestRun = Date.now();
     await safe('weekly-digest', () => runWeeklyDigest(client));
+    await safe('member-cap-notice', () => runMemberCapNotices(client));
   }
   if (Date.now() - lastArchetypeRun >= ARCHETYPE_INTERVAL_MS) {
     lastArchetypeRun = Date.now();

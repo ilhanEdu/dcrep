@@ -7,8 +7,10 @@
 import { notFound } from 'next/navigation';
 import { getServerAccess } from '@/lib/session';
 import { loadServerDashboard } from '@/lib/data/dashboard';
+import { memberCapStatus } from '@/lib/plan';
 import { ServerNav } from '@/components/ServerNav';
 import { SetupBanner } from '@/components/SetupBanner';
+import { MemberCapBanner } from '@/components/MemberCapBanner';
 import { ScoreBreakdown } from '@/components/ui/ScoreBreakdown';
 import { Sparkline } from '@/components/ui/Sparkline';
 import { TierChip } from '@/components/ui/TierChip';
@@ -42,11 +44,15 @@ export default async function ServerDashboard({ params }: { params: { serverId: 
     C: Math.round(latest?.c ?? 0),
   };
   const series = profile.history.map((h) => h.total);
+  const cap = access.isAdmin ? await memberCapStatus(params.serverId) : null;
 
   return (
     <main className="page">
       <ServerNav serverId={params.serverId} serverName={access.server.name} active="dashboard" isMod={access.isMod} isAdmin={access.isAdmin} />
       {!access.server.setupComplete && <SetupBanner serverId={params.serverId} isAdmin={access.isAdmin} />}
+      {cap?.over && cap.cap != null && (
+        <MemberCapBanner serverId={params.serverId} count={cap.count} cap={cap.cap} plan={cap.plan} />
+      )}
 
       <section className="card row-between" style={{ marginBottom: 20, flexWrap: 'wrap', gap: 16 }}>
         <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>

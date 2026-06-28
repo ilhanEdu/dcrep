@@ -9,8 +9,10 @@ import type { Plan } from '@dcrep/shared';
 import type { Database } from '../client';
 import {
   cryptoInvoices,
+  members,
   promoCodes,
   promoRedemptions,
+  serverMembers,
   servers,
   subscriptions,
 } from '../schema/index';
@@ -218,6 +220,30 @@ export async function listAllServers(db: Database): Promise<AdminServerRow[]> {
     .leftJoin(subscriptions, eq(subscriptions.serverId, servers.id))
     .orderBy(desc(servers.createdAt));
   return rows as AdminServerRow[];
+}
+
+/** Tracked-member count for a server (for plan member-cap checks). */
+export async function serverMemberCount(db: Database, serverId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(serverMembers)
+    .where(eq(serverMembers.serverId, serverId));
+  return row?.n ?? 0;
+}
+
+/** Servers a user is tracked in, with each server's current plan (for pricing CTAs). */
+export async function userServersWithPlan(
+  db: Database,
+  discordUserId: string,
+): Promise<{ id: string; name: string; plan: Plan }[]> {
+  const rows = await db
+    .select({ id: servers.id, name: servers.name, plan: servers.plan })
+    .from(serverMembers)
+    .innerJoin(members, eq(serverMembers.memberId, members.id))
+    .innerJoin(servers, eq(serverMembers.serverId, servers.id))
+    .where(eq(members.discordUserId, discordUserId))
+    .orderBy(desc(servers.createdAt));
+  return rows as { id: string; name: string; plan: Plan }[];
 }
 
 /** Servers whose paid plan has expired and should be downgraded to free. */

@@ -9,7 +9,7 @@
 
 import { PLAN_LIMITS } from '@dcrep/shared';
 import type { Plan, PlanLimits } from '@dcrep/shared';
-import { db, getSubscription } from '@dcrep/db';
+import { db, getSubscription, serverMemberCount } from '@dcrep/db';
 
 export function billingEnabled(): boolean {
   return process.env.BILLING_ENABLED === 'true';
@@ -48,4 +48,20 @@ export async function getPlanContext(serverId: string): Promise<PlanContext> {
 export async function hasFeature(serverId: string, feature: PlanFeature): Promise<boolean> {
   const { limits } = await getPlanContext(serverId);
   return Boolean(limits[feature]);
+}
+
+export interface MemberCapStatus {
+  over: boolean;
+  count: number;
+  cap: number | null;
+  plan: Plan;
+}
+
+/** Whether a server has exceeded its plan's member cap (soft check for upgrade nags). */
+export async function memberCapStatus(serverId: string): Promise<MemberCapStatus> {
+  const ctx = await getPlanContext(serverId);
+  if (!ctx.enforced || ctx.limits.maxMembers == null)
+    return { over: false, count: 0, cap: ctx.limits.maxMembers, plan: ctx.plan };
+  const count = await serverMemberCount(db, serverId);
+  return { over: count > ctx.limits.maxMembers, count, cap: ctx.limits.maxMembers, plan: ctx.plan };
 }

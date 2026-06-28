@@ -4,8 +4,19 @@
  *  - enforce the platform blocklist by leaving any guild an admin has blocked.
  */
 
-import type { Client } from 'discord.js';
-import { db, expiredPaidServers, listBlockedServers, upsertSubscription } from '@dcrep/db';
+import { EmbedBuilder, type Client } from 'discord.js';
+import { PLAN_LIMITS } from '@dcrep/shared';
+import {
+  db,
+  expiredPaidServers,
+  getSubscription,
+  listBlockedServers,
+  serverMemberCount,
+  serversWithAnnouncement,
+  upsertSubscription,
+} from '@dcrep/db';
+
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.xyz';
 
 /** Downgrade expired paid plans back to free (crypto plans don't auto-renew). */
 export async function runExpiryDowngrade(): Promise<string> {
@@ -19,6 +30,41 @@ export async function runExpiryDowngrade(): Promise<string> {
     });
   }
   return `downgraded ${ids.length} expired plan(s)`;
+}
+
+/**
+ * Soft member-cap nudge — when billing is enabled, post an upgrade prompt to the
+ * announcement channel of servers over their plan's member limit. Called on the
+ * weekly cadence so it's a gentle reminder, not spam. Scoring is never blocked.
+ */
+export async function runMemberCapNotices(client: Client): Promise<string> {
+  if (process.env.BILLING_ENABLED !== 'true') return 'billing off; skipped';
+  const targets = await serversWithAnnouncement(db);
+  let posted = 0;
+  for (const s of targets) {
+    const sub = await getSubscription(db, s.id);
+    const cap = PLAN_LIMITS[sub.plan]?.maxMembers ?? null;
+    if (cap == null) continue; // unlimited plan
+    const count = await serverMemberCount(db, s.id);
+    if (count <= cap) continue;
+    const embed = new EmbedBuilder()
+      .setColor(0xe0913a)
+      .setTitle('📈 Time to upgrade dcRep')
+      .setDescription(
+        `This server has **${count.toLocaleString()}** tracked members, above the **${sub.plan}** plan limit of **${cap.toLocaleString()}**.\n\n` +
+          `Scoring still works — upgrade to stay within plan:\n${APP_URL}/dashboard/${s.id}/admin/billing`,
+      );
+    try {
+      const channel = await client.channels.fetch(s.announcementChannelId);
+      if (channel && channel.isTextBased() && 'send' in channel) {
+        await channel.send({ embeds: [embed] });
+        posted += 1;
+      }
+    } catch {
+      /* missing access — skip */
+    }
+  }
+  return `posted ${posted} cap notice(s)`;
 }
 
 /** Leave any guild that has been blocked for rule violations. */
