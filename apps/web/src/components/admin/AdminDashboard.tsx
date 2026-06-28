@@ -34,8 +34,14 @@ interface InvoiceRow {
   amountUsd: string;
   status: string;
   txHash: string | null;
+  payerAddress: string | null;
   createdAt: string;
 }
+
+const EXPLORER_TX: Record<string, string> = {
+  ethereum: 'https://etherscan.io/tx/',
+  bsc: 'https://bscscan.com/tx/',
+};
 
 const PLANS = ['free', 'community', 'pro', 'enterprise'];
 const box: React.CSSProperties = { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: 13 };
@@ -185,15 +191,24 @@ function Payments({ rows }: { rows: InvoiceRow[] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {rows.map((i) => (
-        <div key={i.id} className="card" style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
-          <div>
-            <span style={{ textTransform: 'capitalize' }}>{i.plan}</span> · ${i.amountUsd} {i.token} ({i.chain}) ·{' '}
-            <span style={{ color: i.status === 'paid' ? 'var(--good)' : i.status === 'pending' ? 'var(--warn)' : 'var(--text-3)' }}>{i.status}</span>
+        <div key={i.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div>
+              <span style={{ textTransform: 'capitalize' }}>{i.plan}</span> · ${i.amountUsd} {i.token} ({i.chain}) ·{' '}
+              <span style={{ color: i.status === 'paid' ? 'var(--good)' : i.status === 'pending' ? 'var(--warn)' : 'var(--text-3)' }}>{i.status}</span>
+            </div>
+            <div style={{ color: 'var(--text-3)' }}>{new Date(i.createdAt).toLocaleString()}</div>
           </div>
-          <div style={{ color: 'var(--text-3)' }}>
-            {new Date(i.createdAt).toLocaleString()}
-            {i.txHash && <span className="mono"> · {i.txHash.slice(0, 10)}…</span>}
-          </div>
+          {(i.txHash || i.payerAddress) && (
+            <div style={{ color: 'var(--text-3)', fontSize: 12, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              {i.payerAddress && <span className="mono">from {i.payerAddress.slice(0, 8)}…{i.payerAddress.slice(-4)}</span>}
+              {i.txHash && (
+                <a className="mono" href={`${EXPLORER_TX[i.chain] ?? ''}${i.txHash}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>
+                  tx {i.txHash.slice(0, 10)}… ↗
+                </a>
+              )}
+            </div>
+          )}
         </div>
       ))}
     </div>

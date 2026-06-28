@@ -35,6 +35,8 @@ export const cryptoInvoices = pgTable('crypto_invoices', {
   promoCodeId: uuid('promo_code_id'),
   status: cryptoInvoiceStatusEnum('status').notNull().default('pending'),
   txHash: text('tx_hash').unique(),
+  /** On-chain sender of the verified transfer (for fraud review). */
+  payerAddress: text('payer_address'),
   paidAt: timestamp('paid_at', { withTimezone: true }),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdByDiscordId: snowflake('created_by_discord_id').notNull(),

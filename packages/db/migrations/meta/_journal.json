@@ -43,6 +43,13 @@
       "when": 1782580799924,
       "tag": "0005_nice_karma",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1782612375763,
+      "tag": "0006_cynical_william_stryker",
+      "breakpoints": true
     }
   ]
 }

@@ -45,10 +45,11 @@ export async function markInvoicePaid(
   db: Database,
   id: string,
   txHash: string,
+  payerAddress?: string | null,
 ): Promise<void> {
   await db
     .update(cryptoInvoices)
-    .set({ status: 'paid', txHash, paidAt: new Date() })
+    .set({ status: 'paid', txHash, payerAddress: payerAddress ?? null, paidAt: new Date() })
     .where(eq(cryptoInvoices.id, id));
 }
 

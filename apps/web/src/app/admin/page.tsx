@@ -60,6 +60,7 @@ export default async function AdminPage() {
           amountUsd: (i.amountUsdCents / 100).toFixed(2),
           status: i.status,
           txHash: i.txHash,
+          payerAddress: i.payerAddress,
           createdAt: i.createdAt.toISOString(),
         }))}
       />

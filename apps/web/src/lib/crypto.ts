@@ -121,6 +121,10 @@ export interface VerifyResult {
   error?: string;
   confirmations?: number;
   paidAmount?: string;
+  /** Token sender (the payer's address). */
+  from?: string;
+  /** Block timestamp (unix seconds) the transfer was mined in. */
+  blockTimestamp?: number;
 }
 
 /**
@@ -150,6 +154,7 @@ export async function verifyTransfer(
   const to = toAddress.toLowerCase();
 
   let matched: bigint | null = null;
+  let from: string | undefined;
   for (const log of receipt.logs) {
     if (log.address.toLowerCase() !== token) continue;
     if ((log.topics[0] ?? '').toLowerCase() !== TRANSFER_TOPIC) continue;
@@ -158,6 +163,7 @@ export async function verifyTransfer(
     const amount = BigInt(log.data === '0x' ? '0x0' : log.data);
     if (amount >= want) {
       matched = amount;
+      from = addrFromTopic(log.topics[1]!);
       break;
     }
   }
@@ -183,5 +189,18 @@ export async function verifyTransfer(
     };
   }
 
-  return { ok: true, confirmations, paidAmount: matched.toString() };
+  // Block timestamp — used to reject transactions that predate the invoice
+  // (a borrowed/forwarded historical hash).
+  let blockTimestamp: number | undefined;
+  try {
+    const block = await rpc<{ timestamp: string } | null>(chain.rpcUrl, 'eth_getBlockByNumber', [
+      receipt.blockNumber,
+      false,
+    ]);
+    if (block?.timestamp) blockTimestamp = Number(BigInt(block.timestamp));
+  } catch {
+    blockTimestamp = undefined;
+  }
+
+  return { ok: true, confirmations, paidAmount: matched.toString(), from, blockTimestamp };
 }

@@ -50,6 +50,20 @@ export async function POST(req: Request) {
   const result = await verifyTransfer(chain, hash, invoice.toAddress, invoice.expectedTokenAmount);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });
 
+  // Reject historical transactions (a borrowed/forwarded hash). A legitimate
+  // payment for this invoice is mined at/after the invoice was created; allow a
+  // grace window so "pay first, generate invoice shortly after" still works.
+  const GRACE_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
+  if (result.blockTimestamp) {
+    const minTs = (invoice.createdAt.getTime() - GRACE_MS) / 1000;
+    if (result.blockTimestamp < minTs) {
+      return NextResponse.json(
+        { error: 'This transaction predates the invoice. Please pay with a new transaction for this invoice.' },
+        { status: 400 },
+      );
+    }
+  }
+
   // Payment verified — grant access. Stack time onto any existing future period.
   const sub = await getSubscription(db, invoice.serverId);
   const now = Date.now();
@@ -58,7 +72,7 @@ export async function POST(req: Request) {
     : now;
   const currentPeriodEnd = new Date(base + invoice.periodDays * DAY_MS);
 
-  await markInvoicePaid(db, invoice.id, hash);
+  await markInvoicePaid(db, invoice.id, hash, result.from ?? null);
   await upsertSubscription(db, {
     serverId: invoice.serverId,
     plan: invoice.plan,

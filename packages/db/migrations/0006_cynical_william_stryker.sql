@@ -1,0 +1,1 @@
+ALTER TABLE "crypto_invoices" ADD COLUMN "payer_address" text;
