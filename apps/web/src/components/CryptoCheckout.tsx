@@ -7,6 +7,7 @@
  */
 
 import { useState } from 'react';
+import QRCode from 'react-qr-code';
 
 type Plan = 'community' | 'pro';
 type Period = 'monthly' | 'annual';
@@ -18,6 +19,11 @@ const price = (plan: Plan, period: Period) => (period === 'annual' ? MONTHLY[pla
 const CHAINS: Record<Chain, { label: string; token: string }> = {
   ethereum: { label: 'Ethereum', token: 'USDC' },
   bsc: { label: 'BNB Smart Chain (BSC)', token: 'USDT' },
+};
+
+const CHAIN_UI: Record<Chain, { color: string; explorerAddr: string; explorer: string }> = {
+  ethereum: { color: '#627EEA', explorerAddr: 'https://etherscan.io/address/', explorer: 'Etherscan' },
+  bsc: { color: '#F0B90B', explorerAddr: 'https://bscscan.com/address/', explorer: 'BscScan' },
 };
 
 interface Invoice {
@@ -189,43 +195,168 @@ export function CryptoCheckout({ serverId }: { serverId: string }) {
           {busy ? 'Generating…' : 'Generate payment instructions'}
         </button>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
-          <div style={{ fontSize: 13, color: 'var(--text-2)' }}>
-            Send exactly this amount on <b>{invoice.chainLabel}</b>:
-          </div>
-          <Row label="Amount" value={`${invoice.amountToken} ${invoice.token}`} onCopy={() => copy(invoice.amountToken, 'amt')} copied={copied === 'amt'} mono />
-          <Row label="To address" value={invoice.toAddress} onCopy={() => copy(invoice.toAddress, 'addr')} copied={copied === 'addr'} mono />
-          <div style={{ fontSize: 12, color: 'var(--warn)' }}>
-            ⚠ Send only {invoice.token} on {invoice.chainLabel}. Sending another token or wrong network = lost funds.
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-3)' }}>Invoice valid until {new Date(invoice.expiresAt).toLocaleTimeString()}.</div>
-
-          <div style={{ marginTop: 4 }}>
-            <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 8 }}>After paying, paste the transaction hash:</div>
-            <input
-              value={txHash}
-              onChange={(e) => setTxHash(e.target.value)}
-              placeholder="0x…"
-              style={{ width: '100%', padding: '8px 12px', borderRadius: 9, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: 13, fontFamily: 'monospace' }}
-            />
-          </div>
-          <button className="btn btn-primary" disabled={busy || !txHash.trim()} onClick={verify}>
-            {busy ? 'Verifying on-chain…' : "I've paid — verify & activate"}
-          </button>
-        </div>
+        <PaymentPanel
+          invoice={invoice}
+          accent={CHAIN_UI[chain].color}
+          chain={chain}
+          txHash={txHash}
+          setTxHash={setTxHash}
+          busy={busy}
+          onVerify={verify}
+          copy={copy}
+          copied={copied}
+        />
       )}
     </div>
   );
 }
 
-function Row({ label, value, onCopy, copied, mono }: { label: string; value: string; onCopy: () => void; copied: boolean; mono?: boolean }) {
+function PaymentPanel({
+  invoice, accent, chain, txHash, setTxHash, busy, onVerify, copy, copied,
+}: {
+  invoice: Invoice; accent: string; chain: Chain; txHash: string;
+  setTxHash: (v: string) => void; busy: boolean; onVerify: () => void;
+  copy: (text: string, key: string) => void; copied: string | null;
+}) {
+  const ui = CHAIN_UI[chain];
+  const addr = invoice.toAddress;
+  const glow = `color-mix(in oklab, ${accent} 22%, transparent)`;
+
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'space-between', background: 'var(--surface-2, rgba(255,255,255,0.03))', borderRadius: 9, padding: '8px 12px' }}>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{label}</div>
-        <div style={{ fontSize: 13, fontFamily: mono ? 'monospace' : undefined, color: 'var(--text)', wordBreak: 'break-all' }}>{value}</div>
+    <div
+      style={{
+        display: 'flex', flexDirection: 'column', gap: 16, marginTop: 4,
+        borderRadius: 16, padding: 18,
+        border: `1px solid color-mix(in oklab, ${accent} 45%, var(--border))`,
+        background: `radial-gradient(120% 120% at 50% -10%, ${glow}, transparent 60%), color-mix(in oklab, var(--bg) 60%, #0b0d12)`,
+        boxShadow: `0 0 40px -12px ${glow}`,
+      }}
+    >
+      {/* header */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <ChainBadge chain={chain} accent={accent} size={28} />
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>
+            Pay <span style={{ color: accent }}>{invoice.amountToken} {invoice.token}</span>
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--text-3)' }}>on {invoice.chainLabel}</div>
+        </div>
+        <div style={{ flex: 1 }} />
+        <span style={{ fontSize: 11, fontWeight: 600, color: accent, border: `1px solid ${accent}`, borderRadius: 999, padding: '3px 10px' }}>
+          {invoice.token}
+        </span>
       </div>
-      <button className="btn btn-ghost" type="button" onClick={onCopy} style={{ flex: 'none' }}>{copied ? 'Copied' : 'Copy'}</button>
+
+      {/* QR */}
+      <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <div style={{ position: 'relative', background: '#fff', padding: 14, borderRadius: 14, lineHeight: 0, boxShadow: `0 0 0 1px color-mix(in oklab, ${accent} 30%, transparent)` }}>
+          <QRCode value={addr} size={168} level="H" bgColor="#ffffff" fgColor="#0b0d12" />
+          <div
+            style={{
+              position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
+              width: 40, height: 40, borderRadius: 11, background: '#fff',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              boxShadow: '0 1px 6px rgba(0,0,0,0.25)',
+            }}
+          >
+            <ChainBadge chain={chain} accent={accent} size={30} />
+          </div>
+        </div>
+      </div>
+      <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-3)', marginTop: -6 }}>
+        Scan with your wallet, or copy the details below
+      </div>
+
+      {/* amount */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderRadius: 12, padding: '12px 14px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)' }}>
+        <div>
+          <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 2 }}>Amount</div>
+          <div className="mono" style={{ fontSize: 20, fontWeight: 700 }}>{invoice.amountToken} <span style={{ fontSize: 13, color: 'var(--text-3)' }}>{invoice.token}</span></div>
+        </div>
+        <CopyButton onClick={() => copy(invoice.amountToken, 'amt')} done={copied === 'amt'} accent={accent} />
+      </div>
+
+      {/* address */}
+      <div style={{ borderRadius: 12, padding: '12px 14px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Recipient address</div>
+          <a href={`${ui.explorerAddr}${addr}`} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: accent, textDecoration: 'none' }}>
+            View on {ui.explorer} ↗
+          </a>
+        </div>
+        <div className="mono" style={{ fontSize: 13, wordBreak: 'break-all', letterSpacing: 0.2 }}>
+          <span style={{ color: accent }}>{addr.slice(0, 6)}</span>
+          <span style={{ color: 'var(--text-3)' }}>{addr.slice(6, -4)}</span>
+          <span style={{ color: accent }}>{addr.slice(-4)}</span>
+        </div>
+        <CopyButton onClick={() => copy(addr, 'addr')} done={copied === 'addr'} accent={accent} full label="Copy address" />
+      </div>
+
+      <div style={{ fontSize: 12, color: 'var(--warn)', display: 'flex', gap: 6, alignItems: 'flex-start' }}>
+        <span>⚠</span>
+        <span>Send only <b>{invoice.token}</b> on <b>{invoice.chainLabel}</b>. Wrong token or network = lost funds.</span>
+      </div>
+      <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: -8 }}>Invoice valid until {new Date(invoice.expiresAt).toLocaleTimeString()}.</div>
+
+      <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+        <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 8 }}>After paying, paste the transaction hash:</div>
+        <input
+          value={txHash}
+          onChange={(e) => setTxHash(e.target.value)}
+          placeholder="0x…"
+          style={{ width: '100%', padding: '10px 12px', borderRadius: 10, border: '1px solid var(--border)', background: 'transparent', color: 'var(--text)', fontSize: 13, fontFamily: 'monospace', boxSizing: 'border-box' }}
+        />
+        <button className="btn btn-primary" disabled={busy || !txHash.trim()} onClick={onVerify} style={{ width: '100%', marginTop: 10 }}>
+          {busy ? 'Verifying on-chain…' : "I've paid — verify & activate"}
+        </button>
+      </div>
     </div>
+  );
+}
+
+function CopyButton({ onClick, done, accent, full, label }: { onClick: () => void; done: boolean; accent: string; full?: boolean; label?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      style={{
+        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+        fontSize: 12, fontWeight: 600, cursor: 'pointer',
+        padding: full ? '8px 0' : '7px 12px', width: full ? '100%' : undefined,
+        borderRadius: 9, border: `1px solid ${done ? 'var(--good)' : 'color-mix(in oklab, ' + accent + ' 40%, var(--border))'}`,
+        background: done ? 'color-mix(in oklab, var(--good) 14%, transparent)' : 'transparent',
+        color: done ? 'var(--good)' : 'var(--text)',
+      }}
+    >
+      <CopyIcon /> {done ? 'Copied' : label ?? 'Copy'}
+    </button>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </svg>
+  );
+}
+
+function ChainBadge({ chain, accent, size }: { chain: Chain; accent: string; size: number }) {
+  return (
+    <span style={{ width: size, height: size, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: chain === 'bsc' ? accent : `linear-gradient(135deg, ${accent}, #b3c0ff)`, flex: 'none' }}>
+      {chain === 'ethereum' ? (
+        <svg width={size * 0.55} height={size * 0.55} viewBox="0 0 256 417" fill="#fff">
+          <path d="M127.96 0L125.2 9.36v275.46l2.76 2.75 127.94-75.64z" opacity="0.9" />
+          <path d="M127.96 0L0 211.93l127.96 75.64V154.16z" />
+          <path d="M127.96 312.19l-1.55 1.89v98.13l1.55 4.53 128.02-180.32z" opacity="0.9" />
+          <path d="M127.96 416.74V312.19L0 235.69z" />
+        </svg>
+      ) : (
+        <svg width={size * 0.6} height={size * 0.6} viewBox="0 0 24 24" fill="#fff">
+          <path d="M12 2l2.6 2.6L9.2 10 6.6 7.4 12 2zm5.4 5.4L20 10l-2.6 2.6L14.8 10l2.6-2.6zM6.6 7.4L9.2 10l-2.6 2.6L4 10l2.6-2.6zM12 12.8l2.6 2.6L12 18l-2.6-2.6L12 12.8zm0-2.2L9.4 8 12 5.4 14.6 8 12 10.6z" />
+        </svg>
+      )}
+    </span>
   );
 }
