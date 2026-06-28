@@ -28,6 +28,7 @@ const CHAIN_UI: Record<Chain, { color: string; explorerAddr: string; explorer: s
 
 interface Invoice {
   invoiceId: string;
+  chain: Chain;
   chainLabel: string;
   token: string;
   toAddress: string;
@@ -38,10 +39,12 @@ interface Invoice {
   expiresAt: string;
 }
 
+const SUPPORT_X = 'https://x.com/ilhanEdu';
+
 export function CryptoCheckout({ serverId }: { serverId: string }) {
   const [plan, setPlan] = useState<Plan>('community');
   const [period, setPeriod] = useState<Period>('monthly');
-  const [chain, setChain] = useState<Chain>('ethereum');
+  const [chain, setChain] = useState<Chain>('bsc');
   const [promo, setPromo] = useState('');
   const [promoMsg, setPromoMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -51,6 +54,13 @@ export function CryptoCheckout({ serverId }: { serverId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+
+  // Changing any plan/network/period choice invalidates a generated invoice, so
+  // reset it — this prevents the card from showing one network while the invoice
+  // was created for another.
+  const pickPlan = (p: Plan) => { setPlan(p); setInvoice(null); setError(null); };
+  const pickPeriod = (p: Period) => { setPeriod(p); setInvoice(null); setError(null); };
+  const pickChain = (c: Chain) => { setChain(c); setInvoice(null); setError(null); };
 
   async function applyPromo() {
     setPromoMsg(null);
@@ -143,8 +153,8 @@ export function CryptoCheckout({ serverId }: { serverId: string }) {
       <div>
         <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 8 }}>Plan</div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <div onClick={() => setPlan('community')} style={tab(plan === 'community')}>Community</div>
-          <div onClick={() => setPlan('pro')} style={tab(plan === 'pro')}>Pro</div>
+          <div onClick={() => pickPlan('community')} style={tab(plan === 'community')}>Community</div>
+          <div onClick={() => pickPlan('pro')} style={tab(plan === 'pro')}>Pro</div>
         </div>
       </div>
 
@@ -152,8 +162,8 @@ export function CryptoCheckout({ serverId }: { serverId: string }) {
       <div>
         <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 8 }}>Billing period</div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <div onClick={() => setPeriod('monthly')} style={tab(period === 'monthly')}>Monthly</div>
-          <div onClick={() => setPeriod('annual')} style={tab(period === 'annual')}>Annual · 2 months free</div>
+          <div onClick={() => pickPeriod('monthly')} style={tab(period === 'monthly')}>Monthly</div>
+          <div onClick={() => pickPeriod('annual')} style={tab(period === 'annual')}>Annual · 2 months free</div>
         </div>
       </div>
 
@@ -161,8 +171,8 @@ export function CryptoCheckout({ serverId }: { serverId: string }) {
       <div>
         <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 8 }}>Network</div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <div onClick={() => setChain('ethereum')} style={tab(chain === 'ethereum')}>USDC · Ethereum</div>
-          <div onClick={() => setChain('bsc')} style={tab(chain === 'bsc')}>USDT · BSC</div>
+          <div onClick={() => pickChain('ethereum')} style={tab(chain === 'ethereum')}>USDC · Ethereum</div>
+          <div onClick={() => pickChain('bsc')} style={tab(chain === 'bsc')}>USDT · BSC</div>
         </div>
       </div>
 
@@ -197,8 +207,6 @@ export function CryptoCheckout({ serverId }: { serverId: string }) {
       ) : (
         <PaymentPanel
           invoice={invoice}
-          accent={CHAIN_UI[chain].color}
-          chain={chain}
           txHash={txHash}
           setTxHash={setTxHash}
           busy={busy}
@@ -212,13 +220,17 @@ export function CryptoCheckout({ serverId }: { serverId: string }) {
 }
 
 function PaymentPanel({
-  invoice, accent, chain, txHash, setTxHash, busy, onVerify, copy, copied,
+  invoice, txHash, setTxHash, busy, onVerify, copy, copied,
 }: {
-  invoice: Invoice; accent: string; chain: Chain; txHash: string;
+  invoice: Invoice; txHash: string;
   setTxHash: (v: string) => void; busy: boolean; onVerify: () => void;
   copy: (text: string, key: string) => void; copied: string | null;
 }) {
+  // Drive every visual from the INVOICE's chain (not the live selector) so the
+  // card can never show one network while the invoice is for another.
+  const chain = invoice.chain;
   const ui = CHAIN_UI[chain];
+  const accent = ui.color;
   const addr = invoice.toAddress;
   const glow = `color-mix(in oklab, ${accent} 22%, transparent)`;
 
@@ -309,6 +321,14 @@ function PaymentPanel({
         <button className="btn btn-primary" disabled={busy || !txHash.trim()} onClick={onVerify} style={{ width: '100%', marginTop: 10 }}>
           {busy ? 'Verifying on-chain…' : "I've paid — verify & activate"}
         </button>
+        <a
+          href={`${SUPPORT_X}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ display: 'block', textAlign: 'center', marginTop: 10, fontSize: 12, color: 'var(--text-3)', textDecoration: 'none' }}
+        >
+          Auto-verify not working? <span style={{ color: accent }}>Verify manually with support on X ↗</span>
+        </a>
       </div>
     </div>
   );
