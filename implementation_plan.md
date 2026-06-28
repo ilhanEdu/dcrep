@@ -1,6 +1,6 @@
 # dcRep — Full Implementation Plan
 
-> Building a Discord reputation scoring system from the [dcRep_source_of_truth.pdf](file:///Users/amanali/Downloads/dcRep/dcRep_source_of_truth.pdf) specification (24 pages, 18 sections).
+> Building a Discord reputation scoring system from the source-of-truth specification (24 pages, 18 sections).
 
 ## Tech Stack Decision
 

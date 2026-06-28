@@ -37,3 +37,6 @@ yarn-error.log*
 drizzle/.migrations.lock
 .vercel
 .env*
+
+# internal spec / planning docs (not for sharing)
+dcRep_source_of_truth.pdf
