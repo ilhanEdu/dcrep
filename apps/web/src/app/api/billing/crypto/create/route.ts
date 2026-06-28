@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server';
 import type { Plan } from '@dcrep/shared';
-import { db, createCryptoInvoice, pendingInvoiceAmounts } from '@dcrep/db';
+import {
+  db,
+  createCryptoInvoice,
+  getSubscription,
+  pendingInvoiceAmounts,
+  recordPromoRedemption,
+  upsertSubscription,
+} from '@dcrep/db';
 import { getServerAccess, getSession } from '@/lib/session';
 import { isSameOrigin } from '@/lib/security';
 import { rateLimit, sweep } from '@/lib/rate-limit';
@@ -23,6 +30,7 @@ export const runtime = 'nodejs';
 
 const PAID_PLANS: Plan[] = ['community', 'pro'];
 const INVOICE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -70,9 +78,27 @@ export async function POST(req: Request) {
     promoCodeId = effect.promo?.id ?? null;
   }
 
-  // Stablecoin: $0 invoices are not payable on-chain — require a positive amount.
-  if (amountCents <= 0)
-    return NextResponse.json({ error: 'Promo reduces price to $0 — nothing to pay.' }, { status: 400 });
+  // Fully discounted (100%-off promo) → activate for free, no on-chain payment.
+  if (amountCents <= 0) {
+    if (!promoCodeId)
+      return NextResponse.json({ error: 'Nothing to pay.' }, { status: 400 });
+    const sub = await getSubscription(db, access.server.id);
+    const now = Date.now();
+    const start = sub.currentPeriodEnd && sub.currentPeriodEnd.getTime() > now ? sub.currentPeriodEnd.getTime() : now;
+    const currentPeriodEnd = new Date(start + periodDays * DAY_MS);
+    await upsertSubscription(db, { serverId: access.server.id, plan, status: 'active', currentPeriodEnd });
+    await recordPromoRedemption(db, {
+      promoId: promoCodeId,
+      serverId: access.server.id,
+      discordUserId: session.user.id,
+      invoiceId: null,
+    });
+    return NextResponse.json({
+      freeActivated: true,
+      plan,
+      currentPeriodEnd: currentPeriodEnd.toISOString(),
+    });
+  }
 
   // Give the invoice a unique exact amount (base price + tiny tag) that no other
   // still-payable invoice on this chain+token shares. Exact-amount verification

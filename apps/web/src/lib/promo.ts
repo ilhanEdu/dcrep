@@ -28,10 +28,11 @@ export async function evaluatePromo(
 ): Promise<PromoEffect> {
   const promo = await getPromoByCode(db, code);
   if (!promo) return FAIL('Promo code not found.');
-  if (!promo.active) return FAIL('This promo code is no longer active.');
+  if (!promo.active) return FAIL('This promo code is disabled.');
 
   const now = Date.now();
-  if (promo.startsAt && now < promo.startsAt.getTime()) return FAIL('This promo code is not active yet.');
+  if (promo.startsAt && now < promo.startsAt.getTime())
+    return FAIL(`This promo code starts ${promo.startsAt.toLocaleString()}.`);
   if (promo.expiresAt && now > promo.expiresAt.getTime()) return FAIL('This promo code has expired.');
 
   if (promo.boundDiscordId && promo.boundDiscordId !== discordUserId)

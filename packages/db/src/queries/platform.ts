@@ -74,6 +74,10 @@ export async function markInvoicePaid(
     .where(eq(cryptoInvoices.id, id));
 }
 
+export async function deleteCryptoInvoice(db: Database, id: string): Promise<void> {
+  await db.delete(cryptoInvoices).where(eq(cryptoInvoices.id, id));
+}
+
 export async function listCryptoInvoices(
   db: Database,
   opts: { serverId?: string; limit?: number } = {},

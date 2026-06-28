@@ -90,7 +90,10 @@ export function CryptoCheckout({ serverId }: { serverId: string }) {
       });
       const d = await res.json();
       if (!res.ok) setError(d.error ?? 'Could not create invoice.');
-      else setInvoice(d as Invoice);
+      else if (d.freeActivated) {
+        const until = d.currentPeriodEnd ? new Date(d.currentPeriodEnd).toLocaleDateString() : '';
+        setDone(`Promo applied — ${d.plan} plan activated free, active until ${until}.`);
+      } else setInvoice(d as Invoice);
     } catch {
       setError('Network error.');
     } finally {
