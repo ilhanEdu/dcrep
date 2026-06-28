@@ -287,6 +287,9 @@ function PaymentPanel({
         </div>
         <CopyButton onClick={() => copy(invoice.amountToken, 'amt')} done={copied === 'amt'} accent={accent} />
       </div>
+      <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: -8 }}>
+        Send this <b style={{ color: 'var(--text-2)' }}>exact</b> amount — the trailing digits are a unique tag that lets us match your payment automatically. A different amount won&apos;t verify.
+      </div>
 
       {/* address */}
       <div style={{ borderRadius: 12, padding: '12px 14px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8 }}>

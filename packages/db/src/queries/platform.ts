@@ -4,7 +4,7 @@
  * `upsertSubscription` (which keeps servers.plan in sync) from ./web.
  */
 
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import type { Plan } from '@dcrep/shared';
 import type { Database } from '../client';
 import {
@@ -24,6 +24,27 @@ export async function createCryptoInvoice(
 ): Promise<CryptoInvoice> {
   const [row] = await db.insert(cryptoInvoices).values(input).returning();
   return row!;
+}
+
+/** Expected amounts of still-payable (pending, unexpired) invoices on a chain+token,
+ *  so a new invoice can pick a non-colliding unique amount. */
+export async function pendingInvoiceAmounts(
+  db: Database,
+  chain: string,
+  token: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ amt: cryptoInvoices.expectedTokenAmount })
+    .from(cryptoInvoices)
+    .where(
+      and(
+        eq(cryptoInvoices.chain, chain as never),
+        eq(cryptoInvoices.token, token),
+        eq(cryptoInvoices.status, 'pending'),
+        gt(cryptoInvoices.expiresAt, new Date()),
+      ),
+    );
+  return rows.map((r) => r.amt);
 }
 
 export async function getCryptoInvoice(db: Database, id: string): Promise<CryptoInvoice | null> {

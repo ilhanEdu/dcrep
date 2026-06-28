@@ -72,6 +72,20 @@ export function toTokenBaseUnits(usdCents: number, decimals: number): string {
   return (BigInt(usdCents) * factor).toString();
 }
 
+/**
+ * A tiny "tag" added to the price so each invoice has a unique, exact amount —
+ * `tag` (1..9999) maps to ≤ ~0.01 token and stays within 6 displayed decimals.
+ * Exact-amount matching is what makes a random/borrowed transfer unusable.
+ */
+export function uniqueTagBaseUnits(decimals: number, tag: number): bigint {
+  const scale = 10n ** BigInt(Math.max(0, decimals - 6));
+  return BigInt(tag) * scale;
+}
+
+export function randomTag(): number {
+  return 1 + Math.floor(Math.random() * 9999);
+}
+
 /** Human display for a token base-unit amount (decimal string). */
 export function formatTokenAmount(baseUnits: string, decimals: number): string {
   const v = BigInt(baseUnits);
@@ -161,7 +175,9 @@ export async function verifyTransfer(
     if (log.topics.length < 3) continue;
     if (addrFromTopic(log.topics[2]!) !== to) continue;
     const amount = BigInt(log.data === '0x' ? '0x0' : log.data);
-    if (amount >= want) {
+    // Exact match: each invoice has a unique amount, so this binds the tx to
+    // this invoice and makes an arbitrary/borrowed transfer unusable.
+    if (amount === want) {
       matched = amount;
       from = addrFromTopic(log.topics[1]!);
       break;
@@ -170,7 +186,7 @@ export async function verifyTransfer(
   if (matched === null) {
     return {
       ok: false,
-      error: `No ${chain.token} transfer of the required amount to the payment address was found in this transaction.`,
+      error: `No ${chain.token} transfer of the exact invoice amount to the payment address was found in this transaction. Send the exact amount shown.`,
     };
   }
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { Plan } from '@dcrep/shared';
-import { db, createCryptoInvoice } from '@dcrep/db';
+import { db, createCryptoInvoice, pendingInvoiceAmounts } from '@dcrep/db';
 import { getServerAccess, getSession } from '@/lib/session';
 import { isSameOrigin } from '@/lib/security';
 import { rateLimit, sweep } from '@/lib/rate-limit';
@@ -11,7 +11,9 @@ import {
   PERIOD_DAYS,
   formatTokenAmount,
   priceCents,
+  randomTag,
   toTokenBaseUnits,
+  uniqueTagBaseUnits,
   type BillingPeriod,
   type ChainKey,
   type PaidPlan,
@@ -72,7 +74,15 @@ export async function POST(req: Request) {
   if (amountCents <= 0)
     return NextResponse.json({ error: 'Promo reduces price to $0 — nothing to pay.' }, { status: 400 });
 
-  const expectedTokenAmount = toTokenBaseUnits(amountCents, chain.decimals);
+  // Give the invoice a unique exact amount (base price + tiny tag) that no other
+  // still-payable invoice on this chain+token shares. Exact-amount verification
+  // then binds a transfer to exactly one invoice — uncheatable with a borrowed tx.
+  const baseUnits = BigInt(toTokenBaseUnits(amountCents, chain.decimals));
+  const taken = new Set(await pendingInvoiceAmounts(db, chainKey, chain.token));
+  let expectedTokenAmount = (baseUnits + uniqueTagBaseUnits(chain.decimals, randomTag())).toString();
+  for (let i = 0; i < 40 && taken.has(expectedTokenAmount); i++) {
+    expectedTokenAmount = (baseUnits + uniqueTagBaseUnits(chain.decimals, randomTag())).toString();
+  }
   const expiresAt = new Date(Date.now() + INVOICE_TTL_MS);
 
   const invoice = await createCryptoInvoice(db, {
