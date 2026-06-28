@@ -37,7 +37,11 @@ export interface PlanContext {
 export async function getPlanContext(serverId: string): Promise<PlanContext> {
   if (!billingEnabled()) return { plan: 'free', limits: UNLIMITED, enforced: false };
   const sub = await getSubscription(db, serverId);
-  return { plan: sub.plan, limits: PLAN_LIMITS[sub.plan] ?? PLAN_LIMITS.free!, enforced: true };
+  // Enforce expiry in real time: a paid plan whose period has lapsed is treated
+  // as free immediately, regardless of when the daily downgrade worker next runs.
+  const expired = sub.currentPeriodEnd ? sub.currentPeriodEnd.getTime() < Date.now() : false;
+  const plan = expired ? 'free' : sub.plan;
+  return { plan, limits: PLAN_LIMITS[plan] ?? PLAN_LIMITS.free!, enforced: true };
 }
 
 /** Whether a server's plan includes a feature (always true when billing is off). */
