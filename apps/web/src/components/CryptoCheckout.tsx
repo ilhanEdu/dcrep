@@ -41,8 +41,11 @@ interface Invoice {
 
 const SUPPORT_X = 'https://x.com/ilhanEdu';
 
-export function CryptoCheckout({ serverId }: { serverId: string }) {
-  const [plan, setPlan] = useState<Plan>('community');
+const NEXT_TIER: Record<string, Plan> = { free: 'community', community: 'pro', pro: 'pro' };
+
+export function CryptoCheckout({ serverId, currentPlan = 'free' }: { serverId: string; currentPlan?: string }) {
+  // Default to the buyer's upgrade target (or renew if already on the top plan).
+  const [plan, setPlan] = useState<Plan>(NEXT_TIER[currentPlan] ?? 'community');
   const [period, setPeriod] = useState<Period>('monthly');
   const [chain, setChain] = useState<Chain>('bsc');
   const [promo, setPromo] = useState('');
@@ -156,9 +159,18 @@ export function CryptoCheckout({ serverId }: { serverId: string }) {
       <div>
         <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 8 }}>Plan</div>
         <div style={{ display: 'flex', gap: 8 }}>
-          <div onClick={() => pickPlan('community')} style={tab(plan === 'community')}>Community</div>
-          <div onClick={() => pickPlan('pro')} style={tab(plan === 'pro')}>Pro</div>
+          <div onClick={() => pickPlan('community')} style={tab(plan === 'community')}>
+            Community{currentPlan === 'community' && ' · current'}
+          </div>
+          <div onClick={() => pickPlan('pro')} style={tab(plan === 'pro')}>
+            Pro{currentPlan === 'pro' && ' · current'}
+          </div>
         </div>
+        {currentPlan !== 'free' && (
+          <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 6 }}>
+            {plan === currentPlan ? 'Paying again extends your current plan.' : `Upgrading from ${currentPlan} → ${plan}.`}
+          </div>
+        )}
       </div>
 
       {/* Period */}

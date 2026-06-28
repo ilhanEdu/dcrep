@@ -26,7 +26,7 @@ export default async function BillingPage({ params }: { params: { serverId: stri
       </p>
 
       <div style={{ display: 'grid', gap: 16, maxWidth: 560 }}>
-        <CryptoCheckout serverId={params.serverId} />
+        <CryptoCheckout serverId={params.serverId} currentPlan={sub.plan} />
         <p style={{ fontSize: 12, color: 'var(--text-3)', margin: 0 }}>
           Plans are USD-priced and paid in stablecoins (1 USDC/USDT ≈ $1). Crypto subscriptions don&apos;t auto-renew —
           pay again before expiry to extend; paying early stacks onto your remaining time. Compare features on the{' '}

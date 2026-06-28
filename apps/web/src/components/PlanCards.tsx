@@ -32,7 +32,7 @@ export function PlanCards({
 
   async function choose(plan: string) {
     if (plan === 'enterprise' && !serverId) {
-      window.location.href = 'mailto:sales@dcrep.xyz?subject=dcRep Enterprise';
+      window.open('https://x.com/ilhanEdu', '_blank');
       return;
     }
     if (!serverId) {
@@ -44,7 +44,7 @@ export function PlanCards({
     }
     if (plan === 'free') return;
     if (plan === 'enterprise') {
-      window.location.href = 'mailto:sales@dcrep.xyz?subject=dcRep Enterprise';
+      window.open('https://x.com/ilhanEdu', '_blank');
       return;
     }
     setLoading(plan);
