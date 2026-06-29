@@ -6,6 +6,7 @@
 import { DEFAULT_TIERS } from '@dcrep/shared';
 import { COMPONENTS } from '@/lib/display';
 import { inviteUrl } from '@/lib/discord';
+import { inviteHref } from '@/lib/waitlist';
 import { LeaderboardHero } from '@/components/landing/LeaderboardHero';
 import { ScoreDemo } from '@/components/landing/ScoreDemo';
 import { Reveal } from '@/components/landing/Reveal';
@@ -19,6 +20,7 @@ const STEPS = [
 ];
 
 export default function Home() {
+  const addHref = inviteHref(inviteUrl());
   return (
     <main style={{ overflowX: 'hidden' }}>
       {/* ── Hero ───────────────────────────────────────────────── */}
@@ -41,7 +43,7 @@ export default function Home() {
               rise to the top.
             </p>
             <div className="hero-cta" style={{ display: 'flex', gap: 12, marginTop: 30, flexWrap: 'wrap' }}>
-              <a className="btn btn-primary" href={inviteUrl()} style={{ padding: '13px 26px', fontSize: 15 }}>Add dcRep to your server</a>
+              <a className="btn btn-primary" href={addHref} style={{ padding: '13px 26px', fontSize: 15 }}>Add dcRep to your server</a>
               <a className="btn btn-ghost" href="#try" style={{ padding: '13px 26px', fontSize: 15 }}>Score a message ↓</a>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 26, color: 'var(--text-3)', fontSize: 13 }}>
@@ -211,7 +213,7 @@ export default function Home() {
               Free to start · <CountUp value={500} /> members included
             </div>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 28, flexWrap: 'wrap' }}>
-              <a className="btn btn-primary" href={inviteUrl()} style={{ padding: '14px 26px', fontSize: 15 }}>Add dcRep to your server</a>
+              <a className="btn btn-primary" href={addHref} style={{ padding: '14px 26px', fontSize: 15 }}>Add dcRep to your server</a>
               <a className="btn btn-ghost" href="/docs" style={{ padding: '14px 26px', fontSize: 15 }}>Read the docs</a>
             </div>
           </div>

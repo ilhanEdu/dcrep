@@ -168,6 +168,8 @@ export interface ServerSummary {
   icon: string | null;
   leaderboardPublic: boolean;
   setupComplete: boolean;
+  /** Server-level config jsonb (holds the waitlist-approval flag, weights, etc.). */
+  config: Record<string, unknown>;
 }
 
 /** Look up a server by its internal id or Discord guild id. */
@@ -184,11 +186,12 @@ export async function getServer(
       icon: servers.icon,
       leaderboardPublic: servers.leaderboardPublic,
       setupComplete: servers.setupComplete,
+      config: servers.config,
     })
     .from(servers)
     .where(isUuid ? eq(servers.id, idOrGuildId) : eq(servers.discordGuildId, idOrGuildId))
     .limit(1);
-  return row ?? null;
+  return (row as ServerSummary | undefined) ?? null;
 }
 
 /** A member's rank within their server (1-based), ignoring opted-out members. */

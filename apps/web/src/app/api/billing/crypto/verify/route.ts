@@ -12,6 +12,7 @@ import { getServerAccess, getSession } from '@/lib/session';
 import { isSameOrigin } from '@/lib/security';
 import { rateLimit, sweep } from '@/lib/rate-limit';
 import { CHAINS, verifyTransfer, type ChainKey } from '@/lib/crypto';
+import { alertPayment } from '@/lib/admin-alert';
 
 export const runtime = 'nodejs';
 
@@ -87,6 +88,14 @@ export async function POST(req: Request) {
       invoiceId: invoice.id,
     });
   }
+
+  await alertPayment({
+    serverName: access.server.name,
+    plan: invoice.plan,
+    amountUsd: invoice.amountUsdCents / 100,
+    chain: invoice.chain,
+    token: invoice.token,
+  });
 
   return NextResponse.json({
     ok: true,

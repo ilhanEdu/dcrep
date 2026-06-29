@@ -13,5 +13,6 @@ export * from './audit-logs';
 export * from './billing';
 export * from './crypto';
 export * from './promo';
+export * from './waitlist';
 export * from './notifications';
 export * from './queue';

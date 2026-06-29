@@ -6,6 +6,9 @@
 
 import { notFound } from 'next/navigation';
 import { getServerAccess } from '@/lib/session';
+import { isServerApproved } from '@/lib/waitlist';
+import { isPlatformAdmin } from '@/lib/platform-admin';
+import { WaitlistedNotice } from '@/components/WaitlistedNotice';
 import { loadServerDashboard } from '@/lib/data/dashboard';
 import { memberCapStatus } from '@/lib/plan';
 import { ServerNav } from '@/components/ServerNav';
@@ -21,6 +24,10 @@ export const dynamic = 'force-dynamic';
 export default async function ServerDashboard({ params }: { params: { serverId: string } }) {
   const access = await getServerAccess(params.serverId);
   if (!access) notFound();
+
+  if (!isServerApproved(access.server) && !isPlatformAdmin(access.discordUserId)) {
+    return <WaitlistedNotice serverName={access.server.name} />;
+  }
 
   const data = await loadServerDashboard(params.serverId, access.discordUserId);
   if (!data) {

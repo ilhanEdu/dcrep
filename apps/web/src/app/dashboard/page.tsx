@@ -6,6 +6,7 @@
 import { db, getMemberServers } from '@dcrep/db';
 import { requireUser } from '@/lib/session';
 import { inviteUrl } from '@/lib/discord';
+import { inviteHref } from '@/lib/waitlist';
 import { TierChip } from '@/components/ui/TierChip';
 import { tierColorVar } from '@/lib/display';
 
@@ -36,7 +37,7 @@ export default async function DashboardHome() {
             show up here. Otherwise, invite it below.
           </p>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <a className="btn btn-primary" href={inviteUrl()}>Add dcRep to a server</a>
+            <a className="btn btn-primary" href={inviteHref(inviteUrl())}>Add dcRep to a server</a>
             <a className="btn btn-ghost" href="/docs/quickstart">Read the setup guide</a>
           </div>
         </div>

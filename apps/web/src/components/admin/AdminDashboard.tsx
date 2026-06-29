@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { PlatformStats } from '@dcrep/db';
 
 interface ServerRow {
   id: string;
@@ -10,6 +11,7 @@ interface ServerRow {
   currentPeriodEnd: string | null;
   blockedAt: string | null;
   blockReason: string | null;
+  waitlistApproved: boolean;
 }
 interface PromoRow {
   id: string;
@@ -37,6 +39,15 @@ interface InvoiceRow {
   payerAddress: string | null;
   createdAt: string;
 }
+interface WaitlistRow {
+  id: string;
+  discordHandle: string | null;
+  email: string | null;
+  serverName: string;
+  note: string | null;
+  status: string;
+  createdAt: string;
+}
 
 const EXPLORER_TX: Record<string, string> = {
   ethereum: 'https://etherscan.io/tx/',
@@ -52,20 +63,100 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: 
   return { ok: res.ok, error: d.error };
 }
 
-export function AdminDashboard({ servers, promos, invoices }: { servers: ServerRow[]; promos: PromoRow[]; invoices: InvoiceRow[] }) {
-  const [tab, setTab] = useState<'servers' | 'promos' | 'payments'>('servers');
+export function AdminDashboard({ servers, promos, invoices, waitlist, stats, alertConfigured }: { servers: ServerRow[]; promos: PromoRow[]; invoices: InvoiceRow[]; waitlist: WaitlistRow[]; stats: PlatformStats; alertConfigured: boolean }) {
+  const [tab, setTab] = useState<'overview' | 'servers' | 'waitlist' | 'promos' | 'payments'>('overview');
   const tabStyle = (a: boolean): React.CSSProperties => ({ padding: '8px 16px', cursor: 'pointer', fontWeight: 600, fontSize: 14, borderBottom: `2px solid ${a ? 'var(--accent)' : 'transparent'}`, color: a ? 'var(--text)' : 'var(--text-3)' });
+  const pending = waitlist.filter((w) => w.status === 'pending').length;
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--border)', marginBottom: 20 }}>
+      <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--border)', marginBottom: 20, flexWrap: 'wrap' }}>
+        <div style={tabStyle(tab === 'overview')} onClick={() => setTab('overview')}>Overview</div>
         <div style={tabStyle(tab === 'servers')} onClick={() => setTab('servers')}>Servers</div>
+        <div style={tabStyle(tab === 'waitlist')} onClick={() => setTab('waitlist')}>
+          Waitlist{pending > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--bg)', background: 'var(--accent)', borderRadius: 999, padding: '1px 7px' }}>{pending}</span>}
+        </div>
         <div style={tabStyle(tab === 'promos')} onClick={() => setTab('promos')}>Promo codes</div>
         <div style={tabStyle(tab === 'payments')} onClick={() => setTab('payments')}>Payments</div>
       </div>
+      {tab === 'overview' && <Overview stats={stats} alertConfigured={alertConfigured} />}
       {tab === 'servers' && <Servers rows={servers} />}
+      {tab === 'waitlist' && <Waitlist rows={waitlist} />}
       {tab === 'promos' && <Promos rows={promos} />}
       {tab === 'payments' && <Payments rows={invoices} />}
+    </div>
+  );
+}
+
+// ── Overview / analytics ─────────────────────────────────────
+function Stat({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
+  return (
+    <div className="card" style={{ padding: 16 }}>
+      <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text-3)', fontWeight: 600 }}>{label}</div>
+      <div className="mono" style={{ fontSize: 26, fontWeight: 600, marginTop: 4 }}>{value}</div>
+      {sub && <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>{sub}</div>}
+    </div>
+  );
+}
+
+function Overview({ stats: s, alertConfigured }: { stats: PlatformStats; alertConfigured: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const usd = (n: number) => `$${n.toFixed(2)}`;
+
+  async function sendReport() {
+    setBusy(true); setMsg(null);
+    const r = await post('/api/admin/report', {});
+    setBusy(false);
+    setMsg(r.ok ? { ok: true, text: 'Report sent to your Discord.' } : { ok: false, text: r.error ?? 'Failed.' });
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <b style={{ fontSize: 14 }}>Platform analytics</b>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {msg && <span style={{ fontSize: 12, color: msg.ok ? 'var(--good)' : 'var(--bad)' }}>{msg.text}</span>}
+          <button className="btn btn-primary" disabled={busy} onClick={sendReport} title={alertConfigured ? '' : 'Set ADMIN_ALERT_WEBHOOK_URL first'}>
+            {busy ? 'Sending…' : '📤 Send report to my Discord'}
+          </button>
+        </div>
+      </div>
+      {!alertConfigured && (
+        <div className="card" style={{ borderColor: 'var(--warn)', color: 'var(--warn)', fontSize: 13 }}>
+          No alert channel configured. Set <b className="mono">ADMIN_ALERT_WEBHOOK_URL</b> (a private Discord channel webhook) to receive live event alerts and reports.
+        </div>
+      )}
+
+      <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}>Servers</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+        <Stat label="Total servers" value={s.servers.total} sub={`+${s.servers.new7d} this week`} />
+        <Stat label="Live (approved)" value={s.servers.approved} />
+        <Stat label="Set up" value={s.servers.setupComplete} />
+        <Stat label="Blocked" value={s.servers.blocked} />
+      </div>
+
+      <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}>Plans</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 12 }}>
+        <Stat label="Free" value={s.plans.free} />
+        <Stat label="Community" value={s.plans.community} />
+        <Stat label="Pro" value={s.plans.pro} />
+        <Stat label="Enterprise" value={s.plans.enterprise} />
+      </div>
+
+      <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}>Members &amp; revenue</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+        <Stat label="Memberships" value={s.members.memberships} sub={`${s.members.unique} unique members`} />
+        <Stat label="Total revenue" value={usd(s.revenue.totalUsd)} sub={`${usd(s.revenue.last30dUsd)} last 30d`} />
+        <Stat label="Paid invoices" value={s.revenue.paidInvoices} />
+        <Stat label="Pending invoices" value={s.revenue.pendingInvoices} />
+      </div>
+
+      <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}>Waitlist</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+        <Stat label="Total signups" value={s.waitlist.total} sub={`+${s.waitlist.new7d} this week`} />
+        <Stat label="Pending" value={s.waitlist.pending} />
+      </div>
     </div>
   );
 }
@@ -85,6 +176,7 @@ function ServerCard({ s }: { s: ServerRow }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const blocked = Boolean(s.blockedAt);
+  const approved = s.waitlistApproved;
 
   async function act(body: unknown) {
     setBusy(true); setMsg(null);
@@ -101,9 +193,14 @@ function ServerCard({ s }: { s: ServerRow }) {
           <b>{s.name}</b>{' '}
           <span style={{ fontSize: 12, color: 'var(--text-3)', textTransform: 'capitalize' }}>· {s.plan}{s.currentPeriodEnd ? ` until ${new Date(s.currentPeriodEnd).toLocaleDateString()}` : ''}</span>
           {blocked && <span style={{ fontSize: 12, color: 'var(--bad)' }}> · BLOCKED{s.blockReason ? ` (${s.blockReason})` : ''}</span>}
+          <span style={{ fontSize: 12, color: approved ? 'var(--good)' : 'var(--warn)' }}> · {approved ? 'APPROVED' : 'WAITLISTED'}</span>
         </div>
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        {approved
+          ? <button className="btn btn-ghost" disabled={busy} onClick={() => act({ action: 'unapprove' })} style={{ color: 'var(--warn)' }}>Revoke access</button>
+          : <button className="btn btn-primary" disabled={busy} onClick={() => act({ action: 'approve' })}>Approve access</button>}
+        <span style={{ width: 1, height: 22, background: 'var(--border)' }} />
         <select value={plan} onChange={(e) => setPlan(e.target.value)} style={box}>
           {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
@@ -114,6 +211,70 @@ function ServerCard({ s }: { s: ServerRow }) {
           : <button className="btn btn-ghost" disabled={busy} onClick={() => { const reason = prompt('Block reason?') ?? ''; act({ action: 'block', reason }); }} style={{ color: 'var(--bad)' }}>Block</button>}
       </div>
       {msg && <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{msg}</div>}
+    </div>
+  );
+}
+
+// ── Waitlist ─────────────────────────────────────────────────
+const WL_STATUSES = ['pending', 'contacted', 'approved', 'declined'];
+const wlStatusColor = (s: string): string =>
+  s === 'approved' ? 'var(--good)' : s === 'contacted' ? 'var(--accent)' : s === 'declined' ? 'var(--text-3)' : 'var(--warn)';
+
+function Waitlist({ rows }: { rows: WaitlistRow[] }) {
+  if (rows.length === 0) {
+    return (
+      <div className="card" style={{ padding: 28, color: 'var(--text-3)' }}>
+        No signups yet. When someone submits the <b style={{ color: 'var(--text-2)' }}>/waitlist</b> form they&apos;ll
+        appear here. Once they add the bot, approve their server from the <b style={{ color: 'var(--text-2)' }}>Servers</b> tab.
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {rows.map((w) => <WaitlistCard key={w.id} w={w} />)}
+    </div>
+  );
+}
+
+function WaitlistCard({ w }: { w: WaitlistRow }) {
+  const [status, setStatus] = useState(w.status);
+  const [busy, setBusy] = useState(false);
+
+  async function changeStatus(next: string) {
+    setStatus(next);
+    setBusy(true);
+    await post('/api/admin/waitlist', { action: 'status', id: w.id, status: next });
+    setBusy(false);
+  }
+  async function del() {
+    if (!confirm('Delete this signup?')) return;
+    setBusy(true);
+    const r = await post('/api/admin/waitlist', { action: 'delete', id: w.id });
+    if (r.ok) location.reload();
+    else setBusy(false);
+  }
+
+  return (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'baseline' }}>
+        <div>
+          <b>{w.serverName}</b>
+          <span style={{ fontSize: 12, color: 'var(--text-3)' }}> · {new Date(w.createdAt).toLocaleString()}</span>
+        </div>
+        <span style={{ fontSize: 12, fontWeight: 600, color: wlStatusColor(status), textTransform: 'capitalize' }}>● {status}</span>
+      </div>
+      <div style={{ fontSize: 13, color: 'var(--text-2)', display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+        {w.discordHandle && <span>💬 {w.discordHandle}</span>}
+        {w.email && <span>✉️ {w.email}</span>}
+        {!w.discordHandle && !w.email && <span style={{ color: 'var(--text-3)' }}>no contact provided</span>}
+      </div>
+      {w.note && <div style={{ fontSize: 13, color: 'var(--text-2)', background: 'var(--surface-2)', borderRadius: 8, padding: '8px 10px' }}>{w.note}</div>}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <select value={status} disabled={busy} onChange={(e) => changeStatus(e.target.value)} style={box}>
+          {WL_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <button className="btn btn-ghost" disabled={busy} onClick={del} style={{ color: 'var(--bad)' }}>Delete</button>
+      </div>
     </div>
   );
 }

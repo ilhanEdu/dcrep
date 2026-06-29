@@ -33,21 +33,30 @@ export function PlanCards({
   serverId,
   currentPlan,
   userServers,
+  waitlistMode = false,
 }: {
   plans: PlanCard[];
   serverId?: string;
   currentPlan?: string;
   userServers?: UserServer[];
+  waitlistMode?: boolean;
 }) {
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const single = userServers && userServers.length === 1 ? userServers[0] : null;
   const signedIn = Boolean(userServers && userServers.length > 0);
+  // During the waitlist, anyone without an already-tracked (i.e. approved) server
+  // is funnelled to the signup page instead of into checkout/onboarding.
+  const gated = waitlistMode && !serverId && (!userServers || userServers.length === 0);
 
   async function choose(plan: string) {
     if (plan === 'enterprise') {
       window.open(X_DM, '_blank');
+      return;
+    }
+    if (gated) {
+      window.location.href = '/waitlist';
       return;
     }
     // In-dashboard usage (legacy Stripe path) — only when a serverId is provided.
@@ -87,6 +96,7 @@ export function PlanCards({
     if (loading === p.plan) return 'Starting…';
     if (current) return 'Current plan';
     if (p.plan === 'enterprise') return 'Contact sales';
+    if (gated) return 'Join the waitlist →';
     if (p.plan === 'free') return 'Get started';
     if (serverId) return 'Upgrade';
     if (single && currentPlan) {
