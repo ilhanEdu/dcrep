@@ -135,6 +135,13 @@ export const cryptoInvoiceStatusEnum = pgEnum('crypto_invoice_status', [
 
 export const promoKindEnum = pgEnum('promo_kind', ['percent', 'fixed', 'free_days']);
 
+export const waitlistStatusEnum = pgEnum('waitlist_status', [
+  'pending',
+  'contacted',
+  'approved',
+  'declined',
+]);
+
 export const auditActionEnum = pgEnum('audit_action', [
   'config_change',
   'manual_penalty',

@@ -6,6 +6,9 @@
 import { DEFAULT_TIERS } from '@dcrep/shared';
 import { requireAdmin } from '@/lib/session';
 import { listGuildChannels, listGuildRoles } from '@/lib/discord';
+import { isServerApproved } from '@/lib/waitlist';
+import { isPlatformAdmin } from '@/lib/platform-admin';
+import { WaitlistedNotice } from '@/components/WaitlistedNotice';
 import { SetupWizard } from './SetupWizard';
 import { saveSetup } from './actions';
 
@@ -13,6 +16,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function SetupPage({ params }: { params: { serverId: string } }) {
   const access = await requireAdmin(params.serverId);
+
+  if (!isServerApproved(access.server) && !isPlatformAdmin(access.discordUserId)) {
+    return <WaitlistedNotice serverName={access.server.name} />;
+  }
   const [channels, roles] = await Promise.all([
     listGuildChannels(access.server.discordGuildId),
     listGuildRoles(access.server.discordGuildId),

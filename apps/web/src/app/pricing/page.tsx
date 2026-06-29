@@ -8,6 +8,7 @@ import { db, userServersWithPlan } from '@dcrep/db';
 import { getSession } from '@/lib/session';
 import { PlanCards } from '@/components/PlanCards';
 import { planCardData } from '@/lib/plans';
+import { waitlistMode } from '@/lib/waitlist';
 
 export const metadata: Metadata = {
   title: 'Pricing',
@@ -36,7 +37,7 @@ export default async function PricingPage() {
           </p>
         )}
       </header>
-      <PlanCards plans={planCardData()} userServers={userServers} currentPlan={single?.plan} />
+      <PlanCards plans={planCardData()} userServers={userServers} currentPlan={single?.plan} waitlistMode={waitlistMode()} />
     </main>
   );
 }

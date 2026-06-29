@@ -22,6 +22,7 @@ import {
   touchActivity,
 } from '@dcrep/db';
 import { extractFeatures } from '../lib/feature-extract.js';
+import { isServerApproved } from '../lib/waitlist.js';
 import { resolveChannel } from '../lib/channel.js';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { queueRecompute } from '../services/score-service.js';
@@ -38,6 +39,7 @@ export async function onMessageCreate(message: Message): Promise<void> {
     guildInput(message.guild),
     userInput(message.author),
   );
+  if (!isServerApproved(server)) return; // closed-beta — scoring paused until the server is approved
   if (!server.setupComplete) return; // §16 #11 — scoring paused until setup is done
   if (serverMember.optedOut) return; // §privacy — opted-out members aren't scored
 

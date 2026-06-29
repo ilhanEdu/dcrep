@@ -1,12 +1,13 @@
 import { inviteUrl } from '@/lib/discord';
+import { inviteHref } from '@/lib/waitlist';
 
-const LINKS: { heading: string; items: { label: string; href: string }[] }[] = [
+const links = (addHref: string): { heading: string; items: { label: string; href: string }[] }[] => [
   {
     heading: 'Product',
     items: [
       { label: 'How it works', href: '/docs/scoring' },
       { label: 'Pricing', href: '/pricing' },
-      { label: 'Add to Discord', href: inviteUrl() },
+      { label: 'Add to Discord', href: addHref },
     ],
   },
   {
@@ -28,6 +29,7 @@ const LINKS: { heading: string; items: { label: string; href: string }[] }[] = [
 ];
 
 export function Footer() {
+  const LINKS = links(inviteHref(inviteUrl()));
   return (
     <footer style={{ borderTop: '1px solid var(--border)', marginTop: 40 }}>
       <div className="section-tight" style={{ display: 'grid', gridTemplateColumns: '1.4fr repeat(3, 1fr)', gap: 32, paddingBottom: 28 }}>
