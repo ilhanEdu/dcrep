@@ -5,25 +5,37 @@
  */
 
 import { redirect } from 'next/navigation';
-import { db, getPlatformStats, listAllServers, listCryptoInvoices, listPromoCodes, listWaitlistEntries } from '@dcrep/db';
+import { db, funnelCounts, getPlatformStats, listAllServers, listCryptoInvoices, listPromoCodes, listWaitlistEntries } from '@dcrep/db';
 import { adminAlertConfigured } from '@dcrep/shared';
 import { currentDiscordId, isPlatformAdmin } from '@/lib/platform-admin';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 
 export const dynamic = 'force-dynamic';
 
+/** Funnel stages in order — installs at the top, money at the bottom. */
+const FUNNEL_STAGES: { event: string; label: string }[] = [
+  { event: 'server_registered', label: 'Installed' },
+  { event: 'server_approved', label: 'Approved' },
+  { event: 'setup_completed', label: 'Setup done' },
+  { event: 'backfill_completed', label: 'Backfilled' },
+  { event: 'checkout_started', label: 'Checkout' },
+  { event: 'plan_activated', label: 'Paid' },
+];
+
 export default async function AdminPage() {
   const me = await currentDiscordId();
   if (!isPlatformAdmin(me)) redirect('/dashboard');
 
-  const [servers, promos, invoices, waitlist, stats] = await Promise.all([
+  const [servers, promos, invoices, waitlist, stats, funnel] = await Promise.all([
     listAllServers(db),
     listPromoCodes(db),
     listCryptoInvoices(db, { limit: 100 }),
     listWaitlistEntries(db),
     getPlatformStats(db),
+    funnelCounts(db, 30),
   ]);
   const pendingWaitlist = waitlist.filter((w) => w.status === 'pending').length;
+  const funnelByEvent = new Map(funnel.map((f) => [f.event, f]));
 
   return (
     <main className="page" style={{ maxWidth: 1000 }}>
@@ -31,6 +43,40 @@ export default async function AdminPage() {
       <p style={{ color: 'var(--text-3)', marginTop: 0, marginBottom: 24 }}>
         {servers.length} server{servers.length === 1 ? '' : 's'} · {promos.length} promo code{promos.length === 1 ? '' : 's'} · {invoices.length} payment{invoices.length === 1 ? '' : 's'} · {pendingWaitlist} pending waitlist
       </p>
+
+      <section className="card" style={{ marginBottom: 24 }}>
+        <div className="row-between" style={{ marginBottom: 12 }}>
+          <div className="eyebrow">Activation funnel · last 30 days</div>
+          <span style={{ fontSize: 12, color: 'var(--text-3)' }}>distinct servers per stage</span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${FUNNEL_STAGES.length}, 1fr)`, gap: 8 }}>
+          {FUNNEL_STAGES.map((stage, idx) => {
+            const row = funnelByEvent.get(stage.event);
+            const count = row?.servers ?? 0;
+            const prev = idx > 0 ? funnelByEvent.get(FUNNEL_STAGES[idx - 1]!.event)?.servers ?? 0 : null;
+            const rate = prev && prev > 0 ? Math.round((count / prev) * 100) : null;
+            return (
+              <div
+                key={stage.event}
+                style={{
+                  padding: '12px 10px',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'var(--surface-2)',
+                  border: '1px solid var(--border)',
+                  textAlign: 'center',
+                }}
+              >
+                <div className="mono" style={{ fontSize: 22, fontWeight: 700 }}>{count}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 2 }}>{stage.label}</div>
+                <div style={{ fontSize: 10.5, color: 'var(--text-3)', marginTop: 4, minHeight: 13 }}>
+                  {rate !== null ? `${rate}% of prev` : ' '}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       <AdminDashboard
         servers={servers.map((s) => ({
           id: s.id,

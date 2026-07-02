@@ -3,10 +3,12 @@
  * score-summary outputs.
  */
 
-import { EmbedBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 import { TIER_BY_NAME, type Tier } from '@dcrep/shared';
 import { nextTier } from '@dcrep/scoring';
 import type { LeaderboardRow, MemberProfile } from '@dcrep/db';
+
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.xyz';
 
 const tierColor = (tier: Tier): number =>
   parseInt(TIER_BY_NAME[tier].color.replace('#', ''), 16);
@@ -21,39 +23,81 @@ const ARCHETYPE_EMOJI: Record<string, string> = {
   anchor: '⚓',
 };
 
-export function profileEmbed(profile: MemberProfile, rank?: { rank: number; of: number }): EmbedBuilder {
+/**
+ * Rep card — the shareable in-Discord profile. Tier-colored, progress bar to
+ * the next tier, compact Q/V/I/C strip, and a link button to the public web
+ * profile. This is the thing members screenshot and other admins ask about.
+ */
+export function repCard(
+  profile: MemberProfile,
+  rank?: { rank: number; of: number },
+): { embed: EmbedBuilder; components: ActionRowBuilder<ButtonBuilder>[] } {
   const def = TIER_BY_NAME[profile.tier];
   const { next, pointsTo } = nextTier(profile.score);
+  const latest = profile.history[profile.history.length - 1];
+
+  const progress = next
+    ? tierProgressBar(profile.score, def.minScore, next.minScore)
+    : `${'▰'.repeat(14)}  Max tier 🏆`;
+
+  const lines = [`# ${profile.score} / 1000`];
+  if (rank) lines.push(`**#${rank.rank}** of ${rank.of} ranked members`);
+  lines.push('', next ? `${progress}\n**${pointsTo} pts** to **${next.label}**` : progress);
+  if (latest) {
+    lines.push(
+      '',
+      [
+        `🧠 Quality **${Math.round(latest.q)}**`,
+        `🤝 Value **${Math.round(latest.v)}**`,
+        `💥 Impact **${Math.round(latest.i)}**`,
+        `📈 Consistency **${Math.round(latest.c)}**`,
+      ].join(' · '),
+    );
+  }
 
   const embed = new EmbedBuilder()
     .setColor(tierColor(profile.tier))
-    .setAuthor({ name: profile.username })
-    .setTitle(`${def.label} · ${profile.score} / 1000`)
-    .addFields(
-      { name: 'Tier', value: def.label, inline: true },
-      { name: 'Rank', value: rank ? `#${rank.rank} of ${rank.of}` : '—', inline: true },
-      {
-        name: 'Next tier',
-        value: next ? `${pointsTo} pts → ${next.label}` : 'Max tier 🏆',
-        inline: true,
-      },
-    );
+    .setAuthor({
+      name: `${profile.username} · ${def.label}`,
+      iconURL: profile.avatar ? avatarUrl(profile.discordUserId, profile.avatar) : undefined,
+    })
+    .setDescription(lines.join('\n'));
 
+  const extras: string[] = [];
   if (profile.primaryArchetype) {
     const emoji = ARCHETYPE_EMOJI[profile.primaryArchetype] ?? '';
-    embed.addFields({
-      name: 'Archetype',
-      value: `${emoji} ${cap(profile.primaryArchetype)}`,
-      inline: false,
-    });
+    extras.push(`${emoji} ${cap(profile.primaryArchetype)}`);
   }
-  if (profile.badges.length) {
-    embed.addFields({ name: 'Badges', value: profile.badges.map(cap).join(' · '), inline: false });
-  }
-  if (profile.optedOut) embed.setFooter({ text: 'This member has opted out of public reputation.' });
-  if (profile.avatar) embed.setThumbnail(avatarUrl(profile.discordUserId, profile.avatar));
+  if (profile.badges.length) extras.push(profile.badges.map(cap).join(' · '));
+  if (extras.length) embed.addFields({ name: '​', value: extras.join('\n'), inline: false });
 
-  return embed;
+  if (profile.avatar) embed.setThumbnail(avatarUrl(profile.discordUserId, profile.avatar));
+  embed.setFooter({
+    text: profile.optedOut
+      ? 'This member has opted out of public reputation.'
+      : 'dcRep · reputation that rewards quality',
+  });
+
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setStyle(ButtonStyle.Link)
+      .setLabel('Full profile & history')
+      .setURL(`${APP_URL}/u/${profile.discordUserId}`),
+  );
+
+  return { embed, components: profile.optedOut ? [] : [row] };
+}
+
+/** Back-compat: plain embed form of the rep card. */
+export function profileEmbed(profile: MemberProfile, rank?: { rank: number; of: number }): EmbedBuilder {
+  return repCard(profile, rank).embed;
+}
+
+function tierProgressBar(score: number, tierMin: number, nextMin: number): string {
+  const span = Math.max(1, nextMin - tierMin);
+  const frac = Math.min(1, Math.max(0, (score - tierMin) / span));
+  const filled = Math.round(frac * 14);
+  return `${'▰'.repeat(filled)}${'▱'.repeat(14 - filled)}`;
 }
 
 export function scoreBreakdownEmbed(b: {

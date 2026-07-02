@@ -7,7 +7,7 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
 import { db, getProfile, getRank, resolveContext } from '@dcrep/db';
 import { guildInput, userInput } from '../lib/discord-map.js';
-import { profileEmbed } from '../utils/embeds.js';
+import { repCard } from '../utils/embeds.js';
 import type { Command } from './_shared.js';
 
 async function renderProfile(
@@ -36,7 +36,8 @@ async function renderProfile(
     return;
   }
   const rank = await getRank(db, profile.serverMemberId);
-  await interaction.editReply({ embeds: [profileEmbed(profile, rank ?? undefined)] });
+  const card = repCard(profile, rank ?? undefined);
+  await interaction.editReply({ embeds: [card.embed], components: card.components });
 }
 
 export const profileCommand: Command = {
