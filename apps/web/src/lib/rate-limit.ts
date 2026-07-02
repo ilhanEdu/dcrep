@@ -1,7 +1,15 @@
 /**
- * Minimal in-memory fixed-window rate limiter (D18). Per-instance (good enough
- * for the current scale); swap for Redis/Upstash when running multiple web
- * instances. Used to throttle mutating API routes.
+ * Fixed-window rate limiter (D18).
+ *
+ * Backend selection:
+ *  - Upstash Redis REST (UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN set)
+ *    — correct on serverless, shared across all lambda instances.
+ *  - In-memory Map fallback otherwise — fine for local dev / a single
+ *    long-lived instance, but effectively per-instance on Vercel, so set the
+ *    Upstash vars in production.
+ *
+ * On Redis errors the limiter fails open (allows the request) — availability
+ * over strictness for these endpoints.
  */
 
 interface Window {
@@ -9,9 +17,47 @@ interface Window {
   resetAt: number;
 }
 
+export interface RateLimitResult {
+  ok: boolean;
+  retryAfter: number;
+}
+
 const buckets = new Map<string, Window>();
 
-export function rateLimit(key: string, limit: number, windowMs: number): { ok: boolean; retryAfter: number } {
+function upstashConfig(): { url: string; token: string } | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? { url, token } : null;
+}
+
+async function redisLimit(
+  cfg: { url: string; token: string },
+  key: string,
+  limit: number,
+  windowMs: number,
+): Promise<RateLimitResult> {
+  // INCR the window counter; set the expiry only when the key is new.
+  const res = await fetch(`${cfg.url}/pipeline`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify([
+      ['INCR', `rl:${key}`],
+      ['PEXPIRE', `rl:${key}`, String(windowMs), 'NX'],
+      ['PTTL', `rl:${key}`],
+    ]),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`Upstash HTTP ${res.status}`);
+  const rows = (await res.json()) as { result: number }[];
+  const count = Number(rows[0]?.result ?? 0);
+  const ttlMs = Number(rows[2]?.result ?? windowMs);
+  if (count > limit) {
+    return { ok: false, retryAfter: Math.max(1, Math.ceil(ttlMs / 1000)) };
+  }
+  return { ok: true, retryAfter: 0 };
+}
+
+function memoryLimit(key: string, limit: number, windowMs: number): RateLimitResult {
   const now = Date.now();
   const w = buckets.get(key);
   if (!w || now >= w.resetAt) {
@@ -25,7 +71,31 @@ export function rateLimit(key: string, limit: number, windowMs: number): { ok: b
   return { ok: true, retryAfter: 0 };
 }
 
-// Opportunistic cleanup so the map doesn't grow unbounded.
+export async function rateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+): Promise<RateLimitResult> {
+  const cfg = upstashConfig();
+  if (cfg) {
+    try {
+      return await redisLimit(cfg, key, limit, windowMs);
+    } catch (err) {
+      console.error('[rate-limit] Upstash unavailable — failing open:', err);
+      return { ok: true, retryAfter: 0 };
+    }
+  }
+  sweep();
+  return memoryLimit(key, limit, windowMs);
+}
+
+/** Client IP for keying anonymous endpoints (Vercel sets x-forwarded-for). */
+export function clientIp(req: Request): string {
+  const fwd = req.headers.get('x-forwarded-for');
+  return fwd?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
+}
+
+// Opportunistic cleanup so the fallback map doesn't grow unbounded.
 let lastSweep = 0;
 export function sweep(): void {
   const now = Date.now();

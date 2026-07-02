@@ -7,6 +7,7 @@ import {
   completeSetup,
   db,
   saveServerConfig,
+  trackFunnelEvent,
   upsertChannelConfigs,
   upsertTierConfigs,
 } from '@dcrep/db';
@@ -26,6 +27,9 @@ export async function saveSetup(serverId: string, input: SetupInput): Promise<vo
   await saveServerConfig(db, access.server.id, { announcementChannelId: input.announcementChannelId }, access.serverMemberId);
   const wasComplete = access.server.setupComplete;
   await completeSetup(db, access.server.id);
-  if (!wasComplete) await alertSetupComplete({ serverName: access.server.name });
+  if (!wasComplete) {
+    await alertSetupComplete({ serverName: access.server.name });
+    void trackFunnelEvent(db, 'setup_completed', access.server.id, {});
+  }
   redirect(`/dashboard/${serverId}/admin`);
 }

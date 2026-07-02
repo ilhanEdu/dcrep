@@ -20,5 +20,7 @@ declare module 'next-auth/jwt' {
     username?: string;
     avatar?: string | null;
     guilds?: SessionGuild[];
+    accessToken?: string;
+    guildsFetchedAt?: number;
   }
 }

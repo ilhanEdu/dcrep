@@ -6,16 +6,18 @@ import {
   getSubscription,
   pendingInvoiceAmounts,
   recordPromoRedemption,
+  trackFunnelEvent,
   upsertSubscription,
 } from '@dcrep/db';
 import { getServerAccess, getSession } from '@/lib/session';
 import { isSameOrigin } from '@/lib/security';
-import { rateLimit, sweep } from '@/lib/rate-limit';
+import { rateLimit } from '@/lib/rate-limit';
 import { evaluatePromo } from '@/lib/promo';
 import {
   CHAINS,
   PAYOUT_WALLET,
   PERIOD_DAYS,
+  VERIFY_GRACE_MS,
   formatTokenAmount,
   priceCents,
   randomTag,
@@ -34,10 +36,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  sweep();
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!rateLimit(`crypto-create:${session.user.id}`, 15, 60_000).ok)
+  if (!(await rateLimit(`crypto-create:${session.user.id}`, 15, 60_000)).ok)
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
 
   const body = (await req.json()) as {
@@ -93,6 +94,7 @@ export async function POST(req: Request) {
       discordUserId: session.user.id,
       invoiceId: null,
     });
+    void trackFunnelEvent(db, 'plan_activated', access.server.id, { plan, method: 'promo' });
     return NextResponse.json({
       freeActivated: true,
       plan,
@@ -104,7 +106,7 @@ export async function POST(req: Request) {
   // still-payable invoice on this chain+token shares. Exact-amount verification
   // then binds a transfer to exactly one invoice — uncheatable with a borrowed tx.
   const baseUnits = BigInt(toTokenBaseUnits(amountCents, chain.decimals));
-  const taken = new Set(await pendingInvoiceAmounts(db, chainKey, chain.token));
+  const taken = new Set(await pendingInvoiceAmounts(db, chainKey, chain.token, VERIFY_GRACE_MS));
   let expectedTokenAmount = (baseUnits + uniqueTagBaseUnits(chain.decimals, randomTag())).toString();
   for (let i = 0; i < 40 && taken.has(expectedTokenAmount); i++) {
     expectedTokenAmount = (baseUnits + uniqueTagBaseUnits(chain.decimals, randomTag())).toString();
@@ -125,6 +127,12 @@ export async function POST(req: Request) {
     promoCodeId,
     expiresAt,
     createdByDiscordId: session.user.id,
+  });
+
+  void trackFunnelEvent(db, 'checkout_started', access.server.id, {
+    plan,
+    method: 'crypto',
+    chain: chainKey,
   });
 
   return NextResponse.json({

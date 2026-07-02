@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { Plan } from '@dcrep/shared';
 import { getSession } from '@/lib/session';
 import { isSameOrigin } from '@/lib/security';
-import { rateLimit, sweep } from '@/lib/rate-limit';
+import { rateLimit } from '@/lib/rate-limit';
 import { evaluatePromo } from '@/lib/promo';
 import { priceCents, type BillingPeriod, type PaidPlan } from '@/lib/crypto';
 
@@ -12,10 +12,9 @@ const PAID_PLANS: Plan[] = ['community', 'pro'];
 
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  sweep();
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (!rateLimit(`promo:${session.user.id}`, 30, 60_000).ok)
+  if (!(await rateLimit(`promo:${session.user.id}`, 30, 60_000)).ok)
     return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
 
   const body = (await req.json()) as { plan?: Plan; period?: BillingPeriod; code?: string };

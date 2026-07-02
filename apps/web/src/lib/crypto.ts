@@ -10,7 +10,17 @@
 import { PLAN_LIMITS } from '@dcrep/shared';
 import type { Plan } from '@dcrep/shared';
 
-export const PAYOUT_WALLET = '0xe3c7F5B82b2040630d67475a8668698c4523D0b5';
+/** Payout destination — env-configurable so the address never lives in source control. */
+export const PAYOUT_WALLET =
+  process.env.CRYPTO_PAYOUT_WALLET ?? '0xe3c7F5B82b2040630d67475a8668698c4523D0b5';
+
+/**
+ * How long after an invoice's expiry a payment can still be verified. Someone
+ * who sends funds at minute 59 of the 1-hour TTL must be able to submit the tx
+ * hash afterwards. Invoices inside this grace window are also still "amount-
+ * reserving" — their exact amounts can't be re-issued to new invoices.
+ */
+export const VERIFY_GRACE_MS = 24 * 60 * 60 * 1000;
 
 export type ChainKey = 'ethereum' | 'bsc';
 export type BillingPeriod = 'monthly' | 'annual';

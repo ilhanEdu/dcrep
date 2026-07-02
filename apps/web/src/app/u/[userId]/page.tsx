@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation';
 import { SNOWFLAKE_RE, type Archetype, type Badge, type Tier } from '@dcrep/shared';
 import { nextTier, tierForScore } from '@dcrep/scoring';
 import { loadProfile } from '../../../lib/data/profile';
+import { getSession } from '../../../lib/session';
 import { TierChip } from '../../../components/ui/TierChip';
 import { ScoreBreakdown } from '../../../components/ui/ScoreBreakdown';
 import { Sparkline } from '../../../components/ui/Sparkline';
@@ -42,6 +43,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ProfilePage({ params, searchParams }: PageProps) {
   if (!SNOWFLAKE_RE.test(params.userId)) notFound();
+
+  // Message text is only shown to the profile owner — public visitors see the
+  // contribution's type/quality metadata, never what was written (§privacy).
+  const session = await getSession();
+  const isSelf = session?.user?.id === params.userId;
 
   const res = await loadProfile(params.userId, searchParams.server);
   if (res.status === 'not_found') notFound();
@@ -190,9 +196,15 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
                         </span>
                         <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>{relativeTime(c.scoredAt)}</span>
                       </div>
-                      <div style={{ fontSize: 13.5, color: 'var(--text-2)', lineHeight: 1.45, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-                        {c.snippet || '—'}
-                      </div>
+                      {isSelf ? (
+                        <div style={{ fontSize: 13.5, color: 'var(--text-2)', lineHeight: 1.45, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                          {c.snippet || '—'}
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 12.5, color: 'var(--text-3)', fontStyle: 'italic' }}>
+                          Message content is only visible to the member.
+                        </div>
+                      )}
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 7, flex: 'none' }}>
                       <span className="mono" style={{ fontSize: 16, fontWeight: 600, color: 'var(--good)' }}>{c.qualityScore}</span>

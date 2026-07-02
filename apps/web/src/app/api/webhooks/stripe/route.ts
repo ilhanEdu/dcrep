@@ -7,10 +7,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import type { Plan } from '@dcrep/shared';
-import { db, serverIdByStripeCustomer, upsertSubscription } from '@dcrep/db';
+import { db, serverIdByStripeCustomer, trackFunnelEvent, upsertSubscription } from '@dcrep/db';
 import { captureError } from '@/lib/observability';
 
 export const runtime = 'nodejs';
+
+/** Reject events whose signed timestamp is too old — blocks webhook replay. */
+const TIMESTAMP_TOLERANCE_S = 300;
 
 function verify(rawBody: string, sigHeader: string | null, secret: string): boolean {
   if (!sigHeader) return false;
@@ -18,6 +21,8 @@ function verify(rawBody: string, sigHeader: string | null, secret: string): bool
   const timestamp = parts['t'];
   const signature = parts['v1'];
   if (!timestamp || !signature) return false;
+  const ts = Number(timestamp);
+  if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > TIMESTAMP_TOLERANCE_S) return false;
   const expected = createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');
   try {
     return timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
@@ -55,6 +60,14 @@ export async function POST(req: Request) {
             status: 'active',
             stripeCustomerId: (obj.customer as string) ?? null,
             stripeSubscriptionId: (obj.subscription as string) ?? null,
+            // Bounded fallback so a plan can't live forever if the follow-up
+            // subscription webhooks are missed; they overwrite this with the
+            // real period end.
+            currentPeriodEnd: new Date(Date.now() + 35 * 24 * 60 * 60 * 1000),
+          });
+          void trackFunnelEvent(db, 'plan_activated', meta.serverId, {
+            plan: meta.plan,
+            method: 'stripe',
           });
         }
         break;

@@ -16,6 +16,7 @@ import {
   serversAwaitingBackfill,
   serversAwaitingWelcome,
   serversWithAnnouncement,
+  trackFunnelEvent,
 } from '@dcrep/db';
 import { leaderboardEmbed } from '../utils/embeds.js';
 import { runBackfill } from './backfill.js';
@@ -61,6 +62,7 @@ export async function runBackfillPoll(client: Client): Promise<{ backfilled: num
     await markBackfilled(db, s.id);
     const result = await runBackfill(client, guild);
     console.log(`[backfill] ${guild.name} (${guild.id}) on setup completion:`, result);
+    void trackFunnelEvent(db, 'backfill_completed', s.id, result as unknown as Record<string, unknown>);
     backfilled++;
   }
   return { backfilled };
@@ -80,6 +82,8 @@ export async function runWelcomePoll(client: Client): Promise<{ welcomed: number
           '• Earn reputation by posting substance, helping others, and sparking discussion.',
           '• Climb seven tiers — roles are assigned automatically.',
           '• Use `/profile` to see your standing and `/leaderboard` for the rankings.',
+          '',
+          '🔒 dcRep analyzes public messages in this server to score contribution quality. Prefer not to be scored? Opt out anytime with `/preferences` — no questions asked.',
         ].join('\n'),
       )
       .setFooter({ text: 'Anti-gaming is always on. Play fair, build real reputation.' });

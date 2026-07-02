@@ -6,7 +6,7 @@
 interface ServerNavProps {
   serverId: string;
   serverName: string;
-  active: 'dashboard' | 'mod' | 'admin';
+  active: 'dashboard' | 'mod' | 'admin' | 'recognize';
   isMod: boolean;
   isAdmin: boolean;
 }
@@ -19,6 +19,11 @@ export function ServerNav({ serverId, serverName, active, isMod, isAdmin }: Serv
         <a className="tab" aria-current={active === 'dashboard' ? 'page' : undefined} href={`/dashboard/${serverId}`}>
           My standing
         </a>
+        {isMod && (
+          <a className="tab" aria-current={active === 'recognize' ? 'page' : undefined} href={`/dashboard/${serverId}/recognize`}>
+            Recognize
+          </a>
+        )}
         {isMod && (
           <a className="tab" aria-current={active === 'mod' ? 'page' : undefined} href={`/dashboard/${serverId}/mod`}>
             Moderation

@@ -1,14 +1,19 @@
 /**
- * Lightweight scheduler (§4.13).
+ * Scheduler (§4.13) with a persisted job clock.
  *
- * A daily tick drives decay, DM summaries, cleanup/retention, and (gated) the
- * weekly digest + monthly archetype recompute. A separate fast tick handles the
- * setup welcome poll so it feels responsive after the web setup wizard.
- * (setInterval maxes out at ~24.8 days, so long intervals use a daily tick + gate.)
+ * Interval jobs (daily decay/cleanup/billing, weekly digest, ~monthly
+ * archetypes) record their last run in the `job_runs` table. Every check tick
+ * (15 min) we run whatever is due — so a restart or deploy never resets the
+ * clock, and a job that was missed while the process was down runs shortly
+ * after boot instead of silently waiting a full interval.
+ *
+ * A separate fast tick (60s) handles the setup welcome poll, backfill, and
+ * blocklist enforcement, which need to feel responsive and are cheap no-ops
+ * when there's nothing pending.
  */
 
 import type { Client } from 'discord.js';
-import { db, recomputeQueueDepth } from '@dcrep/db';
+import { db, getJobLastRuns, markJobRun, recomputeQueueDepth } from '@dcrep/db';
 import { runDecay } from './decay-worker.js';
 import { runArchetypes } from './archetype-worker.js';
 import { runCleanup } from './cleanup-worker.js';
@@ -17,33 +22,51 @@ import { enforceBlocks, runExpiryDowngrade, runMemberCapNotices } from './billin
 import { flushDailySummaries } from '../utils/dm-notifier.js';
 
 const DAY_MS = 24 * 60 * 60_000;
-const ARCHETYPE_INTERVAL_MS = 30 * DAY_MS;
-const DIGEST_INTERVAL_MS = 7 * DAY_MS;
+const CHECK_TICK_MS = 15 * 60_000;
 const WELCOME_POLL_MS = 60_000;
 const HEARTBEAT_MS = 15 * 60_000;
 
-let dailyTimer: NodeJS.Timeout | null = null;
+interface Job {
+  name: string;
+  intervalMs: number;
+  run: (client: Client) => Promise<unknown>;
+}
+
+const JOBS: Job[] = [
+  { name: 'decay', intervalMs: DAY_MS, run: () => runDecay() },
+  { name: 'cleanup', intervalMs: DAY_MS, run: () => runCleanup() },
+  { name: 'plan-expiry', intervalMs: DAY_MS, run: () => runExpiryDowngrade() },
+  { name: 'dm-summary', intervalMs: DAY_MS, run: (c) => flushDailySummaries(c) },
+  { name: 'weekly-digest', intervalMs: 7 * DAY_MS, run: (c) => runWeeklyDigest(c) },
+  { name: 'member-cap-notice', intervalMs: 7 * DAY_MS, run: (c) => runMemberCapNotices(c) },
+  { name: 'archetypes', intervalMs: 30 * DAY_MS, run: () => runArchetypes() },
+];
+
+let checkTimer: NodeJS.Timeout | null = null;
 let welcomeTimer: NodeJS.Timeout | null = null;
 let heartbeatTimer: NodeJS.Timeout | null = null;
-let lastArchetypeRun = 0;
-let lastDigestRun = 0;
+let checking = false;
 
-async function dailyTick(client: Client): Promise<void> {
-  await safe('decay', () => runDecay());
-  await safe('cleanup', () => runCleanup());
-  await safe('plan-expiry', () => runExpiryDowngrade());
-  await safe('dm-summary', async () => {
-    await flushDailySummaries(client);
-    return 'flushed';
-  });
-  if (Date.now() - lastDigestRun >= DIGEST_INTERVAL_MS) {
-    lastDigestRun = Date.now();
-    await safe('weekly-digest', () => runWeeklyDigest(client));
-    await safe('member-cap-notice', () => runMemberCapNotices(client));
-  }
-  if (Date.now() - lastArchetypeRun >= ARCHETYPE_INTERVAL_MS) {
-    lastArchetypeRun = Date.now();
-    await safe('archetypes', () => runArchetypes());
+/** Run every due job, then persist the attempt time (so a failing job retries
+ * next interval, not every 15 minutes, and can't tight-loop). */
+async function checkDueJobs(client: Client): Promise<void> {
+  if (checking) return; // don't overlap if a long job outlives the tick
+  checking = true;
+  try {
+    const lastRuns = await getJobLastRuns(db);
+    const now = Date.now();
+    for (const job of JOBS) {
+      const last = lastRuns.get(job.name)?.getTime() ?? 0;
+      if (now - last < job.intervalMs) continue;
+      await safe(job.name, () => job.run(client));
+      await markJobRun(db, job.name).catch((err) =>
+        console.error(`[scheduler] failed to persist run of ${job.name}:`, err),
+      );
+    }
+  } catch (err) {
+    console.error('[scheduler] job check failed:', err);
+  } finally {
+    checking = false;
   }
 }
 
@@ -57,22 +80,21 @@ async function safe(label: string, fn: () => Promise<unknown>): Promise<void> {
 }
 
 export function startScheduler(client: Client): void {
-  // Don't run the weekly/monthly jobs immediately on boot.
-  lastArchetypeRun = Date.now();
-  lastDigestRun = Date.now();
-  dailyTimer = setInterval(() => void dailyTick(client), DAY_MS);
+  // Catch up on anything missed while the process was down, shortly after boot.
+  setTimeout(() => {
+    void checkDueJobs(client);
+    void safe('blocklist', () => enforceBlocks(client));
+  }, 10_000);
+  checkTimer = setInterval(() => void checkDueJobs(client), CHECK_TICK_MS);
   welcomeTimer = setInterval(() => {
     void safe('welcome', () => runWelcomePoll(client));
     void safe('backfill', () => runBackfillPoll(client));
     void safe('blocklist', () => enforceBlocks(client));
   }, WELCOME_POLL_MS);
-  // Run plan-expiry + blocklist once shortly after boot (don't wait a full day).
-  setTimeout(() => {
-    void safe('plan-expiry', () => runExpiryDowngrade());
-    void safe('blocklist', () => enforceBlocks(client));
-  }, 10_000);
   heartbeatTimer = setInterval(() => void heartbeat(client), HEARTBEAT_MS);
-  console.log('[scheduler] started (daily tick; weekly digest; archetypes ~monthly; welcome poll 60s; heartbeat 15m)');
+  console.log(
+    '[scheduler] started (persisted job clock, check tick 15m; welcome poll 60s; heartbeat 15m)',
+  );
 }
 
 async function heartbeat(client: Client): Promise<void> {
@@ -87,10 +109,10 @@ async function heartbeat(client: Client): Promise<void> {
 }
 
 export function stopScheduler(): void {
-  if (dailyTimer) clearInterval(dailyTimer);
+  if (checkTimer) clearInterval(checkTimer);
   if (welcomeTimer) clearInterval(welcomeTimer);
   if (heartbeatTimer) clearInterval(heartbeatTimer);
-  dailyTimer = null;
+  checkTimer = null;
   welcomeTimer = null;
   heartbeatTimer = null;
 }

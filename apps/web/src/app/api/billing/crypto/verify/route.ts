@@ -1,30 +1,28 @@
 import { NextResponse } from 'next/server';
 import {
   db,
+  extendSubscription,
   getCryptoInvoice,
-  getSubscription,
   markInvoicePaid,
   recordPromoRedemption,
+  trackFunnelEvent,
   txHashUsed,
-  upsertSubscription,
 } from '@dcrep/db';
 import { getServerAccess, getSession } from '@/lib/session';
 import { isSameOrigin } from '@/lib/security';
-import { rateLimit, sweep } from '@/lib/rate-limit';
-import { CHAINS, verifyTransfer, type ChainKey } from '@/lib/crypto';
+import { rateLimit } from '@/lib/rate-limit';
+import { CHAINS, VERIFY_GRACE_MS, verifyTransfer, type ChainKey } from '@/lib/crypto';
 import { alertPayment } from '@/lib/admin-alert';
+import { captureError } from '@/lib/observability';
 
 export const runtime = 'nodejs';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export async function POST(req: Request) {
   if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  sweep();
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   // Verification hits a public RPC — keep it modestly rate-limited.
-  if (!rateLimit(`crypto-verify:${session.user.id}`, 20, 60_000).ok)
+  if (!(await rateLimit(`crypto-verify:${session.user.id}`, 20, 60_000)).ok)
     return NextResponse.json({ error: 'Too many requests. Wait a moment.' }, { status: 429 });
 
   const { invoiceId, txHash } = (await req.json()) as { invoiceId?: string; txHash?: string };
@@ -40,6 +38,16 @@ export async function POST(req: Request) {
 
   if (invoice.status === 'paid')
     return NextResponse.json({ ok: true, alreadyPaid: true });
+
+  // An invoice stays verifiable until expiry + a grace window (someone who
+  // sent funds near the end of the TTL must still be able to submit the hash).
+  // Past that, its unique amount may have been re-issued to another invoice.
+  if (invoice.expiresAt.getTime() + VERIFY_GRACE_MS < Date.now()) {
+    return NextResponse.json(
+      { error: 'This invoice has expired. Create a new one — if you already paid this invoice, contact support.' },
+      { status: 400 },
+    );
+  }
 
   const hash = txHash.trim();
   if (await txHashUsed(db, hash))
@@ -65,21 +73,26 @@ export async function POST(req: Request) {
     }
   }
 
-  // Payment verified — grant access. Stack time onto any existing future period.
-  const sub = await getSubscription(db, invoice.serverId);
-  const now = Date.now();
-  const base = sub.currentPeriodEnd && sub.currentPeriodEnd.getTime() > now
-    ? sub.currentPeriodEnd.getTime()
-    : now;
-  const currentPeriodEnd = new Date(base + invoice.periodDays * DAY_MS);
+  // Settle the invoice first — the conditional update + tx_hash UNIQUE
+  // constraint make this the serialization point, so concurrent verifies of
+  // the same invoice (or the same hash on another invoice) can't double-grant.
+  let settled: boolean;
+  try {
+    settled = await markInvoicePaid(db, invoice.id, hash, result.from ?? null);
+  } catch (err) {
+    // tx_hash unique violation — the hash settled another invoice concurrently.
+    captureError(err, { scope: 'crypto-verify', invoiceId: invoice.id });
+    return NextResponse.json({ error: 'This transaction has already been used.' }, { status: 400 });
+  }
+  if (!settled) return NextResponse.json({ ok: true, alreadyPaid: true });
 
-  await markInvoicePaid(db, invoice.id, hash, result.from ?? null);
-  await upsertSubscription(db, {
-    serverId: invoice.serverId,
-    plan: invoice.plan,
-    status: 'active',
-    currentPeriodEnd,
-  });
+  // Grant access — atomically stacks time onto any remaining paid period.
+  const currentPeriodEnd = await extendSubscription(
+    db,
+    invoice.serverId,
+    invoice.plan,
+    invoice.periodDays,
+  );
   if (invoice.promoCodeId) {
     await recordPromoRedemption(db, {
       promoId: invoice.promoCodeId,
@@ -88,6 +101,12 @@ export async function POST(req: Request) {
       invoiceId: invoice.id,
     });
   }
+
+  void trackFunnelEvent(db, 'plan_activated', invoice.serverId, {
+    plan: invoice.plan,
+    method: 'crypto',
+    amountUsdCents: invoice.amountUsdCents,
+  });
 
   await alertPayment({
     serverName: access.server.name,

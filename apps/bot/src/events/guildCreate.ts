@@ -6,10 +6,17 @@
  */
 
 import { EmbedBuilder, PermissionsBitField, type Guild, type GuildTextBasedChannel } from 'discord.js';
-import { db, getPlatformStats, isGuildBlocked, resolveServer } from '@dcrep/db';
+import {
+  db,
+  getPlatformStats,
+  isGuildBlocked,
+  resolveServer,
+  setServerWaitlistApproved,
+  trackFunnelEvent,
+} from '@dcrep/db';
 import { sendAdminAlert, ALERT_COLORS } from '@dcrep/shared';
 import { guildInput } from '../lib/discord-map.js';
-import { isServerApproved } from '../lib/waitlist.js';
+import { autoApproveMaxMembers, isServerApproved, waitlistMode } from '../lib/waitlist.js';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.xyz';
 
@@ -41,10 +48,21 @@ export async function onGuildCreate(guild: Guild): Promise<void> {
     }
 
     const server = await resolveServer(db, guildInput(guild));
+    void trackFunnelEvent(db, 'server_registered', server.id, {
+      guildId: guild.id,
+      memberCount: guild.memberCount ?? null,
+    });
 
-    // Closed-beta gate: if the server isn't approved yet, greet them and stay
-    // dormant (scoring stays paused until approval) instead of prompting setup.
-    const waitlisted = !isServerApproved(server);
+    // Closed-beta gate — but small servers skip the queue: anyone must be able
+    // to install and try the product without waiting on a manual approval.
+    let waitlisted = !isServerApproved(server);
+    const cap = autoApproveMaxMembers();
+    if (waitlisted && waitlistMode() && cap > 0 && (guild.memberCount ?? Infinity) <= cap) {
+      await setServerWaitlistApproved(db, server.id, true);
+      waitlisted = false;
+      void trackFunnelEvent(db, 'server_approved', server.id, { auto: true, cap });
+      console.log(`[guild] auto-approved ${guild.name} (${guild.id}) — ${guild.memberCount} members ≤ ${cap}`);
+    }
     console.log(
       `[guild] joined ${guild.name} (${guild.id}) — ${waitlisted ? 'waitlisted (not approved)' : 'awaiting setup'}`,
     );
@@ -87,13 +105,13 @@ export async function onGuildCreate(guild: Guild): Promise<void> {
       embed
         .setDescription(
           [
-            'dcRep scores members on the **quality** of what they contribute — not how much they post.',
-            '',
-            '**One step to start:** an admin needs to finish the quick setup wizard. Until then, scoring is paused.',
+            '**See who actually carries this community — in minutes.** After a 2-minute setup, dcRep replays the last **90 days** of history and shows your real top contributors, ranked by the quality of what they post, not how much.',
             '',
             `▶️ **Finish setup:** ${APP_URL}/setup/${server.id}`,
             '',
-            'After setup, dcRep seeds everyone’s starting score from the last 30 days and begins tracking automatically.',
+            'Scoring is paused until an admin completes setup. From then on, dcRep tracks quality automatically — no commands needed.',
+            '',
+            `🔒 *dcRep analyzes public messages to score contribution quality. Members can opt out anytime with \`/preferences\`. Details: ${APP_URL}/docs/privacy*`,
           ].join('\n'),
         )
         .setFooter({ text: `Requires Manage Server. Docs: ${APP_URL}/docs` });

@@ -42,6 +42,9 @@ export async function pendingInvoiceAmounts(
   db: Database,
   chain: string,
   token: string,
+  /** Also reserve amounts of invoices that expired within this window — they
+   * can still be verified (payment grace), so their amounts must stay unique. */
+  graceMs = 0,
 ): Promise<string[]> {
   const rows = await db
     .select({ amt: cryptoInvoices.expectedTokenAmount })
@@ -51,7 +54,7 @@ export async function pendingInvoiceAmounts(
         eq(cryptoInvoices.chain, chain as never),
         eq(cryptoInvoices.token, token),
         eq(cryptoInvoices.status, 'pending'),
-        gt(cryptoInvoices.expiresAt, new Date()),
+        gt(cryptoInvoices.expiresAt, new Date(Date.now() - graceMs)),
       ),
     );
   return rows.map((r) => r.amt);
@@ -72,16 +75,24 @@ export async function txHashUsed(db: Database, txHash: string): Promise<boolean>
   return Boolean(row);
 }
 
+/**
+ * Settle an invoice — the serialization point of the payment flow. The
+ * `status != 'paid'` guard means exactly one concurrent verify call wins
+ * (returns true) and grants the plan; the tx_hash UNIQUE constraint prevents
+ * the same hash from settling a different invoice.
+ */
 export async function markInvoicePaid(
   db: Database,
   id: string,
   txHash: string,
   payerAddress?: string | null,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const rows = await db
     .update(cryptoInvoices)
     .set({ status: 'paid', txHash, payerAddress: payerAddress ?? null, paidAt: new Date() })
-    .where(eq(cryptoInvoices.id, id));
+    .where(and(eq(cryptoInvoices.id, id), sql`${cryptoInvoices.status} != 'paid'`))
+    .returning({ id: cryptoInvoices.id });
+  return rows.length > 0;
 }
 
 export async function deleteCryptoInvoice(db: Database, id: string): Promise<void> {

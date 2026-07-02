@@ -74,7 +74,7 @@ async function handleRecompute(serverMemberId: string): Promise<void> {
   const [row] = await db
     .select({
       discordUserId: members.discordUserId,
-      username: members.username,
+      serverName: servers.name,
       serverId: serverMembers.serverId,
       discordGuildId: servers.discordGuildId,
       announcementChannelId: servers.announcementChannelId,
@@ -100,7 +100,7 @@ async function handleRecompute(serverMemberId: string): Promise<void> {
     title: up
       ? `You reached ${TIER_BY_NAME[result.current.tier].label}`
       : `Your tier changed to ${TIER_BY_NAME[result.current.tier].label}`,
-    body: `${result.current.score}/1000 in ${row.username ? row.username + "'s server" : 'your server'}.`,
+    body: `${result.current.score}/1000 in ${row.serverName || 'your server'}.`,
     data: { from: result.previous.tier, to: result.current.tier, score: result.current.score },
   }).catch((err) => console.error('[notify] tier_change failed:', err));
 

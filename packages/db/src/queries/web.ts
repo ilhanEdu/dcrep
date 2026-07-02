@@ -538,8 +538,18 @@ export interface UpsertSubscriptionInput {
   currentPeriodEnd?: Date | null;
 }
 
-/** Upsert a server's subscription + keep servers.plan in sync (Stripe webhook). */
+/** Upsert a server's subscription + keep servers.plan in sync (Stripe webhook).
+ *  `undefined` fields are left untouched (a crypto payment must not wipe Stripe
+ *  ids); explicit `null` clears them. */
 export async function upsertSubscription(db: Database, input: UpsertSubscriptionInput): Promise<void> {
+  const set: Partial<typeof subscriptions.$inferInsert> = {
+    plan: input.plan,
+    status: input.status as never,
+  };
+  if (input.stripeCustomerId !== undefined) set.stripeCustomerId = input.stripeCustomerId;
+  if (input.stripeSubscriptionId !== undefined) set.stripeSubscriptionId = input.stripeSubscriptionId;
+  if (input.currentPeriodEnd !== undefined) set.currentPeriodEnd = input.currentPeriodEnd;
+
   await db
     .insert(subscriptions)
     .values({
@@ -552,15 +562,42 @@ export async function upsertSubscription(db: Database, input: UpsertSubscription
     })
     .onConflictDoUpdate({
       target: subscriptions.serverId,
-      set: {
-        plan: input.plan,
-        status: input.status as never,
-        stripeCustomerId: input.stripeCustomerId ?? null,
-        stripeSubscriptionId: input.stripeSubscriptionId ?? null,
-        currentPeriodEnd: input.currentPeriodEnd ?? null,
-      },
+      set,
     });
   await db.update(servers).set({ plan: input.plan }).where(eq(servers.id, input.serverId));
+}
+
+/**
+ * Atomically extend a server's paid period by `periodDays`, stacking onto any
+ * remaining time. The GREATEST + interval arithmetic runs inside the UPSERT,
+ * so two concurrent payments can't read-then-overwrite each other's extension.
+ * Returns the new period end.
+ */
+export async function extendSubscription(
+  db: Database,
+  serverId: string,
+  plan: Plan,
+  periodDays: number,
+): Promise<Date> {
+  const rows = await db
+    .insert(subscriptions)
+    .values({
+      serverId,
+      plan,
+      status: 'active' as never,
+      currentPeriodEnd: sql`now() + make_interval(days => ${periodDays})` as unknown as Date,
+    })
+    .onConflictDoUpdate({
+      target: subscriptions.serverId,
+      set: {
+        plan,
+        status: 'active' as never,
+        currentPeriodEnd: sql`greatest(coalesce(${subscriptions.currentPeriodEnd}, now()), now()) + make_interval(days => ${periodDays})`,
+      },
+    })
+    .returning({ currentPeriodEnd: subscriptions.currentPeriodEnd });
+  await db.update(servers).set({ plan }).where(eq(servers.id, serverId));
+  return rows[0]?.currentPeriodEnd ?? new Date(Date.now() + periodDays * 86_400_000);
 }
 
 /** Find the server tied to a Stripe customer id (webhook events without metadata). */

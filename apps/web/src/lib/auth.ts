@@ -33,6 +33,24 @@ export function hasPerm(permissions: string, bit: bigint): boolean {
 
 const useSecureCookies = (process.env.NEXTAUTH_URL ?? '').startsWith('https://');
 
+/** How long captured guild permissions are trusted before a re-fetch. */
+const GUILD_REFRESH_MS = 15 * 60_000;
+
+/** Fetch the user's guilds + permission bitfields. `null` = fetch failed (keep previous). */
+async function fetchGuilds(accessToken: string): Promise<SessionGuild[] | null> {
+  try {
+    const res = await fetch('https://discord.com/api/users/@me/guilds', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const guilds = (await res.json()) as { id: string; permissions: string }[];
+    return guilds.map((g) => ({ id: g.id, permissions: g.permissions }));
+  } catch {
+    return null;
+  }
+}
+
 export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
   // Branded sign-in page instead of NextAuth's default chooser.
@@ -61,17 +79,21 @@ export const authOptions: NextAuthOptions = {
         token.username = (profile as { username?: string }).username ?? token.name ?? '';
         token.avatar = (profile as { avatar?: string | null }).avatar ?? null;
         if (account.access_token) {
-          try {
-            const res = await fetch('https://discord.com/api/users/@me/guilds', {
-              headers: { Authorization: `Bearer ${account.access_token}` },
-            });
-            if (res.ok) {
-              const guilds = (await res.json()) as { id: string; permissions: string }[];
-              token.guilds = guilds.map((g) => ({ id: g.id, permissions: g.permissions }));
-            }
-          } catch {
-            token.guilds = [];
-          }
+          token.accessToken = account.access_token;
+          token.guilds = (await fetchGuilds(account.access_token)) ?? [];
+          token.guildsFetchedAt = Date.now();
+        }
+      } else if (token.accessToken) {
+        // Refresh guild permissions periodically so a demoted/removed admin
+        // loses dcRep access within GUILD_REFRESH_MS, not the 30-day session.
+        const fetchedAt = (token.guildsFetchedAt as number) ?? 0;
+        if (Date.now() - fetchedAt > GUILD_REFRESH_MS) {
+          const guilds = await fetchGuilds(token.accessToken as string);
+          if (guilds !== null) token.guilds = guilds;
+          // Bump the timestamp even on failure (expired token, Discord 5xx) so
+          // we don't hammer the API on every request; stale perms persist only
+          // until the next successful refresh or re-login.
+          token.guildsFetchedAt = Date.now();
         }
       }
       return token;

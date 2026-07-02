@@ -13,7 +13,8 @@ const box: React.CSSProperties = {
 };
 
 export function WaitlistForm() {
-  const [f, setF] = useState({ discord: '', server: '', email: '', note: '' });
+  // `website` is a honeypot — hidden from humans, bots auto-fill it.
+  const [f, setF] = useState({ discord: '', server: '', email: '', note: '', website: '' });
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +53,16 @@ export function WaitlistForm() {
 
   return (
     <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 28 }}>
+      <input
+        type="text"
+        name="website"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        style={{ position: 'absolute', left: -9999, width: 1, height: 1, opacity: 0 }}
+        value={f.website}
+        onChange={(e) => setF({ ...f, website: e.target.value })}
+      />
       <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span style={{ fontSize: 13, fontWeight: 600 }}>Discord handle</span>
         <input style={box} placeholder="yourname" value={f.discord} onChange={(e) => setF({ ...f, discord: e.target.value })} />

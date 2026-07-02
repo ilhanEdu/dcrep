@@ -27,3 +27,13 @@ export function isServerApproved(server: { discordGuildId: string; config?: unkn
   const cfg = server.config as Record<string, unknown> | null | undefined;
   return cfg?.waitlistApproved === true;
 }
+
+/**
+ * Small servers skip the waitlist entirely — a stranger must be able to
+ * install and feel the product without waiting on a manual approval. Set
+ * WAITLIST_AUTO_APPROVE_MAX_MEMBERS=0 to disable auto-approval.
+ */
+export function autoApproveMaxMembers(): number {
+  const raw = Number(process.env.WAITLIST_AUTO_APPROVE_MAX_MEMBERS ?? '500');
+  return Number.isFinite(raw) && raw >= 0 ? raw : 500;
+}

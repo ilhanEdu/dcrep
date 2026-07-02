@@ -9,3 +9,5 @@ export * from './anti-gaming';
 export * from './web';
 export * from './platform';
 export * from './recompute-queue';
+export * from './ops';
+export * from './recognize';
