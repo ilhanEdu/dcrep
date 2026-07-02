@@ -23,6 +23,30 @@ export default function Privacy() {
         scoring during setup.
       </p>
 
+      <h2>AI features</h2>
+      <ul>
+        <li>
+          <strong>AI quality scoring:</strong> when a server enables the AI judge, substantial
+          public messages may be scored by an AI model for contribution quality. The model sees the
+          message text and basic context (channel type) — never your DMs, and nothing outside this
+          server.
+        </li>
+        <li>
+          <strong>AI member insights:</strong> a server&rsquo;s moderators can generate an AI
+          summary of a member&rsquo;s recent public in-server activity (last 30 days) to help with
+          recognition and moderation. Insights are visible to that server&rsquo;s mods only, never
+          public, and never included in other members&rsquo; exports.
+        </li>
+        <li>
+          <strong>Opting out covers AI too:</strong> opted-out members are never AI-scored and can
+          never be analyzed — insight generation refuses outright.
+        </li>
+        <li>
+          Servers may use their own AI provider (bring-your-own-key). Message text is then processed
+          by that provider under the server admin&rsquo;s configuration.
+        </li>
+      </ul>
+
       <h2>Opting out</h2>
       <p>
         Any member can run <code>/opt-out</code> (or use the web settings) to leave public

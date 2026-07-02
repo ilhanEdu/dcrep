@@ -8,8 +8,11 @@
 import { revalidatePath } from 'next/cache';
 import {
   addBrainExample,
+  brainAgreementStats,
   contributionExcerptByHash,
   db,
+  getServerBrain,
+  setBlendEnabled,
   upsertServerBrain,
 } from '@dcrep/db';
 import { isProviderId, PROVIDERS } from '@dcrep/ai-judge/providers';
@@ -173,11 +176,51 @@ export async function teachVerdict(
   await addBrainExample(db, {
     serverId: access.server.id,
     contentExcerpt: excerpt,
+    contentHash,
     verdict,
     adminNote: note ? clampText(note, 200) : null,
     source: 'manual',
   });
 
+  revalidatePath(`/dashboard/${serverId}/admin/brain`);
+  return {};
+}
+
+// ─── Blend flip (§9 eval gate) ───────────────────────────────
+
+/** Minimum manual teach clicks before the blend can be enabled. */
+const GATE_MIN_EXAMPLES = 10;
+/** Minimum AI-vs-admin agreement on compared messages. */
+const GATE_MIN_AGREEMENT = 0.75;
+/** Minimum compared pairs for the agreement number to mean anything. */
+const GATE_MIN_COMPARED = 5;
+
+export async function setBlend(
+  serverId: string,
+  enabled: boolean,
+): Promise<{ error?: string }> {
+  const access = await requireAdmin(serverId);
+
+  if (enabled) {
+    const [{ examples }, agreement] = await Promise.all([
+      getServerBrain(db, access.server.id, 100),
+      brainAgreementStats(db, access.server.id),
+    ]);
+    const manual = examples.filter((e) => e.source === 'manual').length;
+    if (manual < GATE_MIN_EXAMPLES)
+      return { error: `Teach at least ${GATE_MIN_EXAMPLES} examples first (you have ${manual}).` };
+    if (agreement.compared < GATE_MIN_COMPARED)
+      return {
+        error: `Not enough overlap yet — react 👍/👎 to messages the AI has judged (${agreement.compared}/${GATE_MIN_COMPARED} compared).`,
+      };
+    const rate = agreement.agreed / agreement.compared;
+    if (rate < GATE_MIN_AGREEMENT)
+      return {
+        error: `The AI only agrees with you ${Math.round(rate * 100)}% of the time (needs ${GATE_MIN_AGREEMENT * 100}%). Keep teaching, then try again.`,
+      };
+  }
+
+  await setBlendEnabled(db, access.server.id, enabled);
   revalidatePath(`/dashboard/${serverId}/admin/brain`);
   return {};
 }

@@ -8,13 +8,17 @@ import type { Database } from '../client';
 import {
   aiScores,
   brainExamples,
+  memberInsights,
   serverBrains,
   type AiScore,
   type BrainExample,
+  type MemberInsight,
   type ServerBrain,
 } from '../schema/ai';
 import { contributions } from '../schema/contributions';
-import { serverMembers } from '../schema/members';
+import { members, serverMembers } from '../schema/members';
+import { endorsements } from '../schema/endorsements';
+import { penalties } from '../schema/penalties';
 
 /** A brain + its teach examples, ready to build a judge prompt from. */
 export interface BrainWithExamples {
@@ -33,6 +37,7 @@ const DEFAULT_BRAIN: Omit<ServerBrain, 'serverId' | 'createdAt' | 'updatedAt'> =
   aiModel: null,
   aiBaseUrl: null,
   aiApiKeyEnc: null,
+  blendEnabled: false,
 };
 
 /**
@@ -122,6 +127,8 @@ export interface AddBrainExampleInput {
   verdict: 'great' | 'ok' | 'junk';
   adminNote?: string | null;
   source?: 'manual' | 'endorse' | 'flag';
+  /** Hash of the original message (links the example to ai_scores for agreement). */
+  contentHash?: string | null;
 }
 
 /** Newest auto-harvested examples kept per server (manual ones are never pruned). */
@@ -133,6 +140,7 @@ export async function addBrainExample(db: Database, input: AddBrainExampleInput)
   await db.insert(brainExamples).values({
     serverId: input.serverId,
     contentExcerpt: input.contentExcerpt.slice(0, 500),
+    contentHash: input.contentHash ?? null,
     verdict: input.verdict,
     adminNote: input.adminNote ?? null,
     source,
@@ -263,6 +271,153 @@ export async function listRecentJudgments(
     .orderBy(desc(aiScores.createdAt))
     .limit(limit);
   return rows;
+}
+
+// ─── Eval gate + blend flip (§9) ─────────────────────────────
+
+export interface AgreementStats {
+  /** Manual examples that have a matching AI judgment. */
+  compared: number;
+  /** Of those, how many the AI agrees with (great→high, junk→low). */
+  agreed: number;
+}
+
+/**
+ * How often the AI's verdicts agree with the admin's manual teach clicks on
+ * the SAME messages: 'great' should score ≥55, 'junk' should score ≤35
+ * ('ok' examples don't count either way). This is the per-server eval gate.
+ */
+export async function brainAgreementStats(db: Database, serverId: string): Promise<AgreementStats> {
+  const [row] = await db
+    .select({
+      compared: sql<number>`count(*)::int`,
+      agreed: sql<number>`count(*) filter (
+        where (${brainExamples.verdict} = 'great' and s.score >= 55)
+           or (${brainExamples.verdict} = 'junk'  and s.score <= 35)
+      )::int`,
+    })
+    .from(brainExamples)
+    .innerJoin(
+      sql`(select distinct on (content_hash) content_hash, score from ai_scores
+           where server_id = ${serverId} order by content_hash, created_at desc) as s`,
+      sql`s.content_hash = ${brainExamples.contentHash}`,
+    )
+    .where(
+      and(
+        eq(brainExamples.serverId, serverId),
+        eq(brainExamples.source, 'manual'),
+        sql`${brainExamples.contentHash} is not null`,
+        sql`${brainExamples.verdict} != 'ok'`,
+      ),
+    );
+  return { compared: Number(row?.compared ?? 0), agreed: Number(row?.agreed ?? 0) };
+}
+
+export async function setBlendEnabled(db: Database, serverId: string, enabled: boolean): Promise<void> {
+  await db
+    .insert(serverBrains)
+    .values({ serverId, blendEnabled: enabled })
+    .onConflictDoUpdate({ target: serverBrains.serverId, set: { blendEnabled: enabled } });
+}
+
+/**
+ * Apply an AI-blended quality to the matching contribution(s) and return the
+ * affected members for recompute. Only recent, unvoided rows are touched.
+ */
+export async function applyAiQuality(
+  db: Database,
+  serverId: string,
+  contentHash: string,
+  blendedQuality: number,
+): Promise<string[]> {
+  const rows = await db.execute(sql`
+    update contributions c
+    set quality_score = ${blendedQuality}
+    from server_members sm
+    where c.server_member_id = sm.id
+      and sm.server_id = ${serverId}
+      and c.content_hash = ${contentHash}
+      and c.voided = false
+      and c.scored_at > now() - interval '30 days'
+    returning c.server_member_id
+  `);
+  const ids = (rows as unknown as { server_member_id: string }[]).map((r) => r.server_member_id);
+  return [...new Set(ids)];
+}
+
+// ─── Member insights (§8) ────────────────────────────────────
+
+/** Member + standing data needed to build an insight prompt. */
+export async function getInsightSubject(db: Database, serverId: string, serverMemberId: string) {
+  const [row] = await db
+    .select({
+      serverMemberId: serverMembers.id,
+      serverId: serverMembers.serverId,
+      username: members.username,
+      discordUserId: members.discordUserId,
+      avatar: members.avatar,
+      tier: serverMembers.tier,
+      score: serverMembers.score,
+      optedOut: serverMembers.optedOut,
+      trackingStart: serverMembers.trackingStart,
+    })
+    .from(serverMembers)
+    .innerJoin(members, eq(serverMembers.memberId, members.id))
+    .where(and(eq(serverMembers.id, serverMemberId), eq(serverMembers.serverId, serverId)))
+    .limit(1);
+  if (!row) return null;
+
+  const since = new Date(Date.now() - 30 * 86_400_000);
+  const [[endorse], [pen]] = await Promise.all([
+    db
+      .select({ n: count() })
+      .from(endorsements)
+      .where(
+        and(
+          eq(endorsements.targetServerMemberId, serverMemberId),
+          eq(endorsements.voided, false),
+          gte(endorsements.createdAt, since),
+        ),
+      ),
+    db
+      .select({ n: count() })
+      .from(penalties)
+      .where(and(eq(penalties.serverMemberId, serverMemberId), eq(penalties.reversed, false))),
+    ]);
+
+  return {
+    ...row,
+    endorsements30d: Number(endorse?.n ?? 0),
+    penaltiesActive: Number(pen?.n ?? 0),
+  };
+}
+
+export async function saveMemberInsight(
+  db: Database,
+  input: { serverMemberId: string; requestedBy: string | null; report: unknown },
+): Promise<MemberInsight> {
+  const [row] = await db
+    .insert(memberInsights)
+    .values({
+      serverMemberId: input.serverMemberId,
+      requestedBy: input.requestedBy,
+      report: input.report as Record<string, unknown>,
+    })
+    .returning();
+  return row!;
+}
+
+export async function latestMemberInsight(
+  db: Database,
+  serverMemberId: string,
+): Promise<MemberInsight | null> {
+  const [row] = await db
+    .select()
+    .from(memberInsights)
+    .where(eq(memberInsights.serverMemberId, serverMemberId))
+    .orderBy(desc(memberInsights.createdAt))
+    .limit(1);
+  return row ?? null;
 }
 
 /** Server-side excerpt lookup for the teach action (never trust client text). */

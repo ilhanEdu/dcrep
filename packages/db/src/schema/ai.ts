@@ -1,4 +1,5 @@
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -45,6 +46,12 @@ export const serverBrains = pgTable('server_brains', {
   aiBaseUrl: text('ai_base_url'),
   /** AES-256-GCM encrypted admin API key ("enc:v1:..."), never plaintext. */
   aiApiKeyEnc: text('ai_api_key_enc'),
+  /**
+   * The blend flip (§9): when true, AI verdicts blend into contribution
+   * quality (30% heuristic / 70% AI). Gated behind the per-server eval —
+   * enough taught examples + agreement — enforced in the toggle action.
+   */
+  blendEnabled: boolean('blend_enabled').notNull().default(false),
   ...timestamps,
 });
 
@@ -65,6 +72,9 @@ export const brainExamples = pgTable(
       .references(() => servers.id, { onDelete: 'cascade' }),
     /** Trimmed message text (~500 chars) the verdict applies to. */
     contentExcerpt: text('content_excerpt').notNull(),
+    /** Hash of the ORIGINAL message when known — links the example to its
+     *  ai_scores row for the agreement (eval-gate) computation. */
+    contentHash: varchar('content_hash', { length: 64 }),
     verdict: brainVerdictEnum('verdict').notNull(),
     /** Optional "why" in the admin's own words. */
     adminNote: text('admin_note'),

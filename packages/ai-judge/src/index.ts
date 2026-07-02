@@ -16,4 +16,14 @@ export {
   type ProviderMeta,
   type JudgeProviderConfig,
 } from './providers.js';
-export { resolveCaller } from './resolve.js';
+export { resolveCaller, type ResolveCallerOptions } from './resolve.js';
+export {
+  buildInsightPrompt,
+  parseInsight,
+  generateInsight,
+  INSIGHT_SCHEMA,
+  type InsightInput,
+  type InsightContribution,
+  type MemberInsightReport,
+  type InsightRecommendation,
+} from './insight.js';

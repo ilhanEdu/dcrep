@@ -44,6 +44,7 @@ export default async function RecognizePage({ params }: { params: { serverId: st
           rows={modCandidates}
           metricLabel={(m) => `${m} endorsement${m === 1 ? '' : 's'}`}
           empty="No members meet the bar yet — candidates appear once members reach the Trusted tier with a clean record."
+          serverId={params.serverId}
         />
         <RecognizeList
           title="🕯️ Worth checking in on"
@@ -51,6 +52,7 @@ export default async function RecognizePage({ params }: { params: { serverId: st
           rows={atRisk}
           metricLabel={(m) => `quiet ${m}d`}
           empty="Nobody's drifting — all of your established members have been active recently."
+          serverId={params.serverId}
         />
         <RecognizeList
           title="🌱 Rising newcomers"
@@ -58,6 +60,7 @@ export default async function RecognizePage({ params }: { params: { serverId: st
           rows={rising}
           metricLabel={(m) => `day ${m}`}
           empty="No standout newcomers yet — they'll show up here as new members start contributing."
+          serverId={params.serverId}
         />
       </div>
     </main>
@@ -70,12 +73,14 @@ function RecognizeList({
   rows,
   metricLabel,
   empty,
+  serverId,
 }: {
   title: string;
   hint: string;
   rows: RecognizeRow[];
   metricLabel: (metric: number) => string;
   empty: string;
+  serverId: string;
 }) {
   return (
     <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -88,9 +93,8 @@ function RecognizeList({
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {rows.map((r) => (
-            <a
+            <div
               key={r.serverMemberId}
-              href={`/u/${r.discordUserId}`}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -99,22 +103,25 @@ function RecognizeList({
                 borderRadius: 'var(--radius-md)',
                 background: 'var(--surface-2)',
                 border: '1px solid var(--border)',
-                textDecoration: 'none',
-                color: 'inherit',
               }}
             >
               <Avatar id={r.discordUserId} username={r.username} avatar={r.avatar} size={34} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <a href={`/u/${r.discordUserId}`}
+                  style={{ fontSize: 13.5, fontWeight: 600, color: 'inherit', textDecoration: 'none', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {r.username}
+                </a>
+                <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
+                  {metricLabel(r.metric)} ·{' '}
+                  <a href={`/dashboard/${serverId}/mod/insight/${r.serverMemberId}`}
+                    style={{ color: 'var(--accent-2)', textDecoration: 'none' }}>✨ AI insight</a>
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>{metricLabel(r.metric)}</div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>
                 <TierChip tier={r.tier} />
                 <span className="mono" style={{ fontSize: 13, fontWeight: 600 }}>{r.score}</span>
               </div>
-            </a>
+            </div>
           ))}
         </div>
       )}

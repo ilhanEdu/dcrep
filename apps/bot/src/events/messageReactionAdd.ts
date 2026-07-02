@@ -6,6 +6,7 @@
 
 import type { MessageReaction, PartialMessageReaction, PartialUser, User } from 'discord.js';
 import { VALIDATION } from '@dcrep/scoring';
+import { contentHash } from '@dcrep/shared';
 import { addBrainExample, db, hasBrainExample, recordReaction, resolveContext } from '@dcrep/db';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { queueRecompute } from '../services/score-service.js';
@@ -61,6 +62,7 @@ export async function onMessageReactionAdd(
           await addBrainExample(db, {
             serverId: server.id,
             contentExcerpt: excerpt,
+            contentHash: contentHash(content),
             verdict: 'great',
             adminNote: `community-endorsed (${HARVEST_REACTION_COUNT}+ reactions)`,
             source: 'endorse',

@@ -4,14 +4,15 @@
  * it by clicking 👍/👎 on real judgments.
  */
 
-import { db, getServerBrain, listRecentJudgments, monthlyAiJudgmentCount } from '@dcrep/db';
+import { brainAgreementStats, db, getServerBrain, listRecentJudgments, monthlyAiJudgmentCount } from '@dcrep/db';
 import { requireAdmin } from '@/lib/session';
 import { ServerNav } from '@/components/ServerNav';
 import { relativeTime } from '@/lib/display';
 import { BrainForm } from './BrainForm';
 import { TeachButtons } from './TeachButtons';
 import { ShareBrain } from './ShareBrain';
-import { adoptBrainCode, saveBrain, teachVerdict } from './actions';
+import { BlendToggle } from './BlendToggle';
+import { adoptBrainCode, saveBrain, setBlend, teachVerdict } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,11 +20,13 @@ const MONTHLY_BUDGET = Number(process.env.AI_JUDGE_MONTHLY_BUDGET) || 10_000;
 
 export default async function BrainPage({ params }: { params: { serverId: string } }) {
   const access = await requireAdmin(params.serverId);
-  const [{ brain, examples }, judgments, usedThisMonth] = await Promise.all([
-    getServerBrain(db, access.server.id),
+  const [{ brain, examples }, judgments, usedThisMonth, agreement] = await Promise.all([
+    getServerBrain(db, access.server.id, 100),
     listRecentJudgments(db, access.server.id, 50),
     monthlyAiJudgmentCount(db, access.server.id),
+    brainAgreementStats(db, access.server.id),
   ]);
+  const manualCount = examples.filter((e) => e.source === 'manual').length;
 
   const byok = brain.aiProvider !== 'platform' && Boolean(brain.aiApiKeyEnc);
   const budgetPct = Math.min(100, Math.round((usedThisMonth / MONTHLY_BUDGET) * 100));
@@ -81,6 +84,18 @@ export default async function BrainPage({ params }: { params: { serverId: string
             : 'When the monthly budget runs out, scoring falls back to the built-in rules until it resets. Bring your own key below for uncapped judging (free-tier providers work).'}
         </p>
       </section>
+
+      <BlendToggle
+        serverId={params.serverId}
+        enabled={brain.blendEnabled}
+        manualExamples={manualCount}
+        compared={agreement.compared}
+        agreed={agreement.agreed}
+        gate={{ minExamples: 10, minCompared: 5, minAgreement: 0.75 }}
+        setBlend={setBlend}
+      />
+
+      <div style={{ height: 20 }} />
 
       <BrainForm
         serverId={params.serverId}

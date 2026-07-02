@@ -34,28 +34,34 @@ export interface AnthropicCallerOptions {
   model?: string;
   /** Per-call timeout in ms (judgments are tiny; keep this tight). */
   timeoutMs?: number;
+  /** Response cap — verdicts need ~256; insights need more. */
+  maxTokens?: number;
+  /** Structured-outputs schema; defaults to the verdict schema. Null = free-form. */
+  jsonSchema?: Record<string, unknown> | null;
 }
 
 export function createAnthropicCaller(opts: AnthropicCallerOptions = {}): ModelCaller {
   const client = new Anthropic({
     apiKey: opts.apiKey ?? process.env.ANTHROPIC_API_KEY,
-    timeout: opts.timeoutMs ?? 30_000,
+    timeout: opts.timeoutMs ?? 60_000,
     maxRetries: 1,
   });
   const model = opts.model ?? process.env.AI_JUDGE_MODEL ?? DEFAULT_JUDGE_MODEL;
+  const schema = opts.jsonSchema === undefined ? VERDICT_SCHEMA : opts.jsonSchema;
 
   return async ({ system, user }) => {
     const response = await client.messages.create({
       model,
-      max_tokens: 256,
+      max_tokens: opts.maxTokens ?? 256,
       system,
       messages: [{ role: 'user', content: user }],
-      output_config: {
-        format: {
-          type: 'json_schema',
-          schema: VERDICT_SCHEMA,
-        },
-      },
+      ...(schema
+        ? {
+            output_config: {
+              format: { type: 'json_schema' as const, schema },
+            },
+          }
+        : {}),
     });
 
     if (response.stop_reason === 'refusal') {

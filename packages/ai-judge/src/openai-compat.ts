@@ -15,6 +15,7 @@ export interface OpenAICompatOptions {
   apiKey: string;
   model: string;
   timeoutMs?: number;
+  maxTokens?: number;
 }
 
 interface ChatCompletionResponse {
@@ -29,7 +30,7 @@ export function createOpenAICompatCaller(opts: OpenAICompatOptions): ModelCaller
   const request = async (system: string, user: string, jsonMode: boolean): Promise<Response> => {
     const body: Record<string, unknown> = {
       model: opts.model,
-      max_tokens: 256,
+      max_tokens: opts.maxTokens ?? 256,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user },

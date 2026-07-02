@@ -13,6 +13,7 @@
  */
 
 import {
+  applyAiQuality,
   db,
   getCachedAiScore,
   getServerBrain,
@@ -21,6 +22,7 @@ import {
   type BrainExample,
   type ServerBrain,
 } from '@dcrep/db';
+import { queueRecompute } from './score-service.js';
 import {
   isProviderId,
   judgeMessage,
@@ -146,7 +148,12 @@ async function processJob(job: JudgeJob): Promise<void> {
     brain.version,
     config.model,
   );
-  if (cached) return;
+  if (cached) {
+    // Repost of an already-judged message: still blend it into the fresh
+    // contribution row when the blend is live.
+    if (brain.blendEnabled) await blendIn(job, cached.score);
+    return;
+  }
 
   // The platform budget protects the OPERATOR's key. BYOK servers spend
   // their own money on their own rate limits — no platform cap.
@@ -173,6 +180,18 @@ async function processJob(job: JudgeJob): Promise<void> {
     model: config.model,
   });
   if (!byok) bumpBudget(job.serverId);
+
+  // §9 blend flip — once the server passes its eval gate, AI verdicts feed
+  // contribution quality (30% heuristic / 70% AI) and ranks recompute.
+  if (brain.blendEnabled) await blendIn(job, verdict.score);
+}
+
+async function blendIn(job: JudgeJob, aiScore: number): Promise<void> {
+  const blended = Math.round(
+    Math.min(100, Math.max(0, job.heuristicScore * 0.3 + aiScore * 0.7)),
+  );
+  const affected = await applyAiQuality(db, job.serverId, job.contentHash, blended);
+  for (const serverMemberId of affected) queueRecompute(serverMemberId);
 }
 
 /** Budget gate with an in-memory counter refreshed from the DB periodically. */
