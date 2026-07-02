@@ -37,8 +37,16 @@ export function TwemojiProvider() {
     // Re-parse when React (or anything else) adds new text — debounced to one
     // pass per frame. Twemoji skips already-converted <img> nodes, so repeat
     // parses are cheap and idempotent.
-    const observer = new MutationObserver(() => {
-      if (scheduled) return;
+    const isOwnEmoji = (n: Node) =>
+      n instanceof HTMLImageElement && n.classList.contains('emoji');
+    const observer = new MutationObserver((records) => {
+      // Ignore mutation storms caused purely by our own injected images.
+      const relevant = records.some(
+        (r) =>
+          r.type === 'characterData' ||
+          [...r.addedNodes].some((n) => !isOwnEmoji(n)),
+      );
+      if (!relevant || scheduled) return;
       scheduled = true;
       requestAnimationFrame(parse);
     });

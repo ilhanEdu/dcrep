@@ -15,7 +15,8 @@ const nextConfig = {
       "default-src 'self'",
       `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: https://cdn.discordapp.com",
+      // cdn.jsdelivr.net serves the pinned Twemoji SVGs (consistent emoji).
+      "img-src 'self' data: https://cdn.discordapp.com https://cdn.jsdelivr.net",
       "font-src 'self' data:",
       "connect-src 'self' https://discord.com https://api.stripe.com",
       "form-action 'self' https://discord.com https://checkout.stripe.com",
