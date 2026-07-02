@@ -22,13 +22,15 @@ import {
   type ServerBrain,
 } from '@dcrep/db';
 import {
-  createAnthropicCaller,
+  isProviderId,
   judgeMessage,
+  resolveCaller,
   resolveJudgeModel,
   type BrainExampleInput,
   type BrainInput,
-  type ModelCaller,
+  type JudgeProviderConfig,
 } from '@dcrep/ai-judge';
+import { decryptCredential } from '@dcrep/shared/credentials';
 
 export interface JudgeJob {
   serverId: string;
@@ -49,14 +51,48 @@ const BUDGET_CHECK_EVERY = 25;
 
 const queue: JudgeJob[] = [];
 let running = false;
-let caller: ModelCaller | null = null;
 let dropped = 0;
 const budgetCounters = new Map<string, { count: number; sinceCheck: number; exhausted: boolean }>();
 
 export function aiJudgeEnabled(): boolean {
   const flag = (process.env.AI_JUDGE_ENABLED ?? '').trim().toLowerCase();
-  const on = flag === 'on' || flag === '1' || flag === 'true' || flag === 'yes';
-  return on && Boolean(process.env.ANTHROPIC_API_KEY);
+  // BYOK servers work without a platform key, so the flag alone gates the
+  // feature; platform-provider servers additionally need ANTHROPIC_API_KEY
+  // (checked at resolution time).
+  return flag === 'on' || flag === '1' || flag === 'true' || flag === 'yes';
+}
+
+/**
+ * Resolve which provider judges for this server: the admin's own key (BYOK,
+ * any provider in the registry) or the platform default. Null = can't judge
+ * (no usable key) — the job is skipped silently.
+ */
+function resolveProviderConfig(
+  brain: ServerBrain,
+): { config: JudgeProviderConfig; byok: boolean } | null {
+  if (brain.aiProvider !== 'platform' && isProviderId(brain.aiProvider) && brain.aiModel) {
+    const apiKey = brain.aiApiKeyEnc ? decryptCredential(brain.aiApiKeyEnc) : null;
+    if (apiKey) {
+      return {
+        config: {
+          provider: brain.aiProvider,
+          model: brain.aiModel,
+          apiKey,
+          baseUrl: brain.aiBaseUrl ?? undefined,
+        },
+        byok: true,
+      };
+    }
+    console.warn(
+      `[ai-judge] server ${brain.serverId} has BYOK config but the key can't be decrypted — falling back to platform`,
+    );
+  }
+  const platformKey = process.env.ANTHROPIC_API_KEY;
+  if (!platformKey) return null;
+  return {
+    config: { provider: 'anthropic', model: resolveJudgeModel(), apiKey: platformKey },
+    byok: false,
+  };
 }
 
 /** Cheap synchronous eligibility check — called on the hot path. */
@@ -98,13 +134,25 @@ async function pump(): Promise<void> {
 async function processJob(job: JudgeJob): Promise<void> {
   const { brain, examples } = await getServerBrain(db, job.serverId);
 
-  // Cache: same message + same brain version → free, no API call.
-  const cached = await getCachedAiScore(db, job.serverId, job.contentHash, brain.version);
+  const resolved = resolveProviderConfig(brain);
+  if (!resolved) return; // no usable key anywhere — judge silently sits out
+  const { config, byok } = resolved;
+
+  // Cache: same message + same brain version + same model → free, no API call.
+  const cached = await getCachedAiScore(
+    db,
+    job.serverId,
+    job.contentHash,
+    brain.version,
+    config.model,
+  );
   if (cached) return;
 
-  if (await budgetExhausted(job.serverId)) return;
+  // The platform budget protects the OPERATOR's key. BYOK servers spend
+  // their own money on their own rate limits — no platform cap.
+  if (!byok && (await budgetExhausted(job.serverId))) return;
 
-  caller ??= createAnthropicCaller();
+  const caller = resolveCaller(config);
   const verdict = await judgeMessage(caller, toBrainInput(brain), toExampleInputs(examples), {
     content: job.content,
     channelType: job.channelType,
@@ -122,9 +170,9 @@ async function processJob(job: JudgeJob): Promise<void> {
     brainVersion: brain.version,
     score: verdict.score,
     reason: verdict.reason,
-    model: resolveJudgeModel(),
+    model: config.model,
   });
-  bumpBudget(job.serverId);
+  if (!byok) bumpBudget(job.serverId);
 }
 
 /** Budget gate with an in-memory counter refreshed from the DB periodically. */

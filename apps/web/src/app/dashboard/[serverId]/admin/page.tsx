@@ -22,6 +22,7 @@ export default async function AdminHome({ params }: { params: { serverId: string
   const links = [
     { href: 'config', label: 'Server config', desc: 'Channels, weights, tiers, roles' },
     { href: 'billing', label: 'Billing', desc: 'Plan & subscription' },
+    { href: 'brain', label: 'AI Brain', desc: 'Teach the AI judge your quality bar' },
     { href: 'audit', label: 'Audit log', desc: 'Every admin/mod action' },
     { href: 'danger', label: 'Danger zone', desc: 'Reset or remove dcRep' },
   ];

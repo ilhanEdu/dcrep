@@ -36,6 +36,15 @@ export const serverBrains = pgTable('server_brains', {
   /** Preset/server this brain was copied from (share-codes). */
   adoptedFrom: text('adopted_from'),
   version: integer('version').notNull().default(1),
+  /**
+   * Judge provider config (BYOK). 'platform' = operator's key + model;
+   * anything else = the admin's own provider + key (encrypted at rest).
+   */
+  aiProvider: varchar('ai_provider', { length: 32 }).notNull().default('platform'),
+  aiModel: varchar('ai_model', { length: 128 }),
+  aiBaseUrl: text('ai_base_url'),
+  /** AES-256-GCM encrypted admin API key ("enc:v1:..."), never plaintext. */
+  aiApiKeyEnc: text('ai_api_key_enc'),
   ...timestamps,
 });
 
@@ -69,8 +78,9 @@ export const brainExamples = pgTable(
 
 /**
  * AI judgment cache + audit trail. Keyed by (server, content hash, brain
- * version) so the same message is never judged twice against the same brain,
- * and editing the brain re-judges future messages without rewriting history.
+ * version, model) — the same message is never judged twice against the same
+ * brain by the same model, while switching models or editing the brain
+ * re-judges future messages without rewriting history.
  * Row count per server per month doubles as the budget counter.
  */
 export const aiScores = pgTable(
@@ -84,11 +94,11 @@ export const aiScores = pgTable(
     score: real('score').notNull(),
     /** One short sentence: why the AI scored it this way (shown to admins). */
     reason: text('reason').notNull().default(''),
-    model: varchar('model', { length: 64 }).notNull(),
+    model: varchar('model', { length: 128 }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => ({
-    pk: primaryKey({ columns: [t.serverId, t.contentHash, t.brainVersion] }),
+    pk: primaryKey({ columns: [t.serverId, t.contentHash, t.brainVersion, t.model] }),
     byServerCreated: index('ai_score_by_server_created').on(t.serverId, t.createdAt),
   }),
 );

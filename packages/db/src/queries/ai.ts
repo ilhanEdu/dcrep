@@ -13,6 +13,8 @@ import {
   type BrainExample,
   type ServerBrain,
 } from '../schema/ai';
+import { contributions } from '../schema/contributions';
+import { serverMembers } from '../schema/members';
 
 /** A brain + its teach examples, ready to build a judge prompt from. */
 export interface BrainWithExamples {
@@ -27,6 +29,10 @@ const DEFAULT_BRAIN: Omit<ServerBrain, 'serverId' | 'createdAt' | 'updatedAt'> =
   knowledge: '',
   adoptedFrom: null,
   version: 1,
+  aiProvider: 'platform',
+  aiModel: null,
+  aiBaseUrl: null,
+  aiApiKeyEnc: null,
 };
 
 /**
@@ -67,6 +73,11 @@ export interface UpsertBrainInput {
   neverRewarded?: string;
   knowledge?: string;
   adoptedFrom?: string | null;
+  aiProvider?: string;
+  aiModel?: string | null;
+  aiBaseUrl?: string | null;
+  /** Already-encrypted key ("enc:v1:..."); null clears BYOK. */
+  aiApiKeyEnc?: string | null;
 }
 
 /** Create/update a brain. Every edit bumps `version` (busts the score cache). */
@@ -81,6 +92,10 @@ export async function upsertServerBrain(
   if (input.neverRewarded !== undefined) set.neverRewarded = input.neverRewarded;
   if (input.knowledge !== undefined) set.knowledge = input.knowledge;
   if (input.adoptedFrom !== undefined) set.adoptedFrom = input.adoptedFrom;
+  if (input.aiProvider !== undefined) set.aiProvider = input.aiProvider;
+  if (input.aiModel !== undefined) set.aiModel = input.aiModel;
+  if (input.aiBaseUrl !== undefined) set.aiBaseUrl = input.aiBaseUrl;
+  if (input.aiApiKeyEnc !== undefined) set.aiApiKeyEnc = input.aiApiKeyEnc;
 
   const [row] = await db
     .insert(serverBrains)
@@ -91,6 +106,10 @@ export async function upsertServerBrain(
       neverRewarded: input.neverRewarded ?? '',
       knowledge: input.knowledge ?? '',
       adoptedFrom: input.adoptedFrom ?? null,
+      aiProvider: input.aiProvider ?? 'platform',
+      aiModel: input.aiModel ?? null,
+      aiBaseUrl: input.aiBaseUrl ?? null,
+      aiApiKeyEnc: input.aiApiKeyEnc ?? null,
     })
     .onConflictDoUpdate({ target: serverBrains.serverId, set })
     .returning();
@@ -130,6 +149,7 @@ export async function getCachedAiScore(
   serverId: string,
   contentHash: string,
   brainVersion: number,
+  model: string,
 ): Promise<AiScore | null> {
   const [row] = await db
     .select()
@@ -139,6 +159,7 @@ export async function getCachedAiScore(
         eq(aiScores.serverId, serverId),
         eq(aiScores.contentHash, contentHash),
         eq(aiScores.brainVersion, brainVersion),
+        eq(aiScores.model, model),
       ),
     )
     .limit(1);
@@ -171,16 +192,55 @@ export async function monthlyAiJudgmentCount(db: Database, serverId: string): Pr
   return Number(row?.n ?? 0);
 }
 
-/** Recent judgments for the admin "Recent judgments" teach feed (week 2 UI). */
-export async function listRecentAiScores(
+export interface RecentJudgment {
+  contentHash: string;
+  score: number;
+  reason: string;
+  model: string;
+  createdAt: Date;
+  /** Message text, if still within the content-retention window. */
+  excerpt: string | null;
+}
+
+/** Recent judgments + message excerpts for the admin teach feed. */
+export async function listRecentJudgments(
   db: Database,
   serverId: string,
   limit = 50,
-): Promise<AiScore[]> {
-  return db
-    .select()
+): Promise<RecentJudgment[]> {
+  const rows = await db
+    .select({
+      contentHash: aiScores.contentHash,
+      score: aiScores.score,
+      reason: aiScores.reason,
+      model: aiScores.model,
+      createdAt: aiScores.createdAt,
+      excerpt: sql<string | null>`(
+        select c.content from contributions c
+        join server_members sm on sm.id = c.server_member_id
+        where c.content_hash = ${aiScores.contentHash}
+          and sm.server_id = ${aiScores.serverId}
+        limit 1
+      )`,
+    })
     .from(aiScores)
     .where(eq(aiScores.serverId, serverId))
     .orderBy(desc(aiScores.createdAt))
     .limit(limit);
+  return rows;
+}
+
+/** Server-side excerpt lookup for the teach action (never trust client text). */
+export async function contributionExcerptByHash(
+  db: Database,
+  serverId: string,
+  contentHash: string,
+): Promise<string | null> {
+  const [row] = await db
+    .select({ content: contributions.content })
+    .from(contributions)
+    .innerJoin(serverMembers, eq(contributions.serverMemberId, serverMembers.id))
+    .where(and(eq(contributions.contentHash, contentHash), eq(serverMembers.serverId, serverId)))
+    .limit(1);
+  return row?.content ?? null;
 }
