@@ -1,0 +1,118 @@
+import {
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  real,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from 'drizzle-orm/pg-core';
+import { servers } from './servers';
+import { serverMembers } from './members';
+import { timestamps } from './_shared';
+
+/**
+ * The server "brain" — plain-English, admin-editable instructions that tell
+ * the AI judge what quality means in THIS community. Rebuilt into the judge
+ * prompt on every call, so the AI's per-server memory is exact DB state.
+ * `version` bumps on every edit and keys the ai_scores cache.
+ */
+export const serverBrains = pgTable('server_brains', {
+  serverId: uuid('server_id')
+    .primaryKey()
+    .references(() => servers.id, { onDelete: 'cascade' }),
+  /** "Support server for the Foo SDK" — one sentence. */
+  about: text('about').notNull().default(''),
+  /** Value chips, e.g. ["helpful_answers","deep_discussion"]. */
+  values: jsonb('values').notNull().default([]),
+  /** Plain text: "referral links, price hype". */
+  neverRewarded: text('never_rewarded').notNull().default(''),
+  /** Free-text notes for the AI ("our slang: 'ape' = buy fast"). Length-capped at the API layer. */
+  knowledge: text('knowledge').notNull().default(''),
+  /** Preset/server this brain was copied from (share-codes). */
+  adoptedFrom: text('adopted_from'),
+  version: integer('version').notNull().default(1),
+  ...timestamps,
+});
+
+export const brainVerdictEnum = pgEnum('brain_verdict', ['great', 'ok', 'junk']);
+export const brainExampleSourceEnum = pgEnum('brain_example_source', [
+  'manual',
+  'endorse',
+  'flag',
+]);
+
+/** Teach-by-example memory: admin 👍/👎 clicks + auto-harvested signals. */
+export const brainExamples = pgTable(
+  'brain_examples',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    /** Trimmed message text (~500 chars) the verdict applies to. */
+    contentExcerpt: text('content_excerpt').notNull(),
+    verdict: brainVerdictEnum('verdict').notNull(),
+    /** Optional "why" in the admin's own words. */
+    adminNote: text('admin_note'),
+    source: brainExampleSourceEnum('source').notNull().default('manual'),
+    ...timestamps,
+  },
+  (t) => ({
+    byServer: index('brain_example_by_server').on(t.serverId, t.createdAt),
+  }),
+);
+
+/**
+ * AI judgment cache + audit trail. Keyed by (server, content hash, brain
+ * version) so the same message is never judged twice against the same brain,
+ * and editing the brain re-judges future messages without rewriting history.
+ * Row count per server per month doubles as the budget counter.
+ */
+export const aiScores = pgTable(
+  'ai_scores',
+  {
+    serverId: uuid('server_id')
+      .notNull()
+      .references(() => servers.id, { onDelete: 'cascade' }),
+    contentHash: varchar('content_hash', { length: 64 }).notNull(),
+    brainVersion: integer('brain_version').notNull().default(1),
+    score: real('score').notNull(),
+    /** One short sentence: why the AI scored it this way (shown to admins). */
+    reason: text('reason').notNull().default(''),
+    model: varchar('model', { length: 64 }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.serverId, t.contentHash, t.brainVersion] }),
+    byServerCreated: index('ai_score_by_server_created').on(t.serverId, t.createdAt),
+  }),
+);
+
+/** Generated AI member analyses (Phase 2 week 3 — schema lands with the rest). */
+export const memberInsights = pgTable(
+  'member_insights',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    serverMemberId: uuid('server_member_id')
+      .notNull()
+      .references(() => serverMembers.id, { onDelete: 'cascade' }),
+    /** server_member id of the mod who requested it. */
+    requestedBy: uuid('requested_by'),
+    /** Structured report: summary, strengths, patterns, concerns, recommendation. */
+    report: jsonb('report').notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    byMember: index('member_insight_by_member').on(t.serverMemberId, t.createdAt),
+  }),
+);
+
+export type ServerBrain = typeof serverBrains.$inferSelect;
+export type BrainExample = typeof brainExamples.$inferSelect;
+export type AiScore = typeof aiScores.$inferSelect;
+export type MemberInsight = typeof memberInsights.$inferSelect;

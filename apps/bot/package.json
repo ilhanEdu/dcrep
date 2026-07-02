@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@dcrep/ai-judge": "*",
     "@dcrep/anti-gaming": "*",
     "@dcrep/db": "*",
     "@dcrep/scoring": "*",

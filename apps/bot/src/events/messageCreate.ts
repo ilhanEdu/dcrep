@@ -27,6 +27,7 @@ import { resolveChannel } from '../lib/channel.js';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { queueRecompute } from '../services/score-service.js';
 import { checkContentDuplication, checkSpamBurst } from '../services/anti-gaming-service.js';
+import { enqueueJudgment, shouldJudge } from '../services/ai-judge-service.js';
 
 export async function onMessageCreate(message: Message): Promise<void> {
   // §4.14 — ignore all bot and webhook messages.
@@ -105,6 +106,20 @@ export async function onMessageCreate(message: Message): Promise<void> {
 
   await touchActivity(db, serverMember.id);
   queueRecompute(serverMember.id);
+
+  // Phase 2 (shadow mode) — AI-judge the message asynchronously. Additive:
+  // stores a verdict in ai_scores for heuristic-vs-AI comparison; never
+  // affects quality/ranks until the blend is flipped on after the eval gate.
+  if (shouldJudge(quality, features.length)) {
+    enqueueJudgment({
+      serverId: server.id,
+      contentHash: hash,
+      content: message.content,
+      channelType,
+      isThreadReply: features.isThreadReply,
+      heuristicScore: quality,
+    });
+  }
 
   // §11 — a help reply that fell short of the substance bar is surfaced.
   if (isHelpReply && !helpfulQualifies) {

@@ -14,6 +14,7 @@ COPY apps/bot/package.json apps/bot/package.json
 COPY packages/shared/package.json packages/shared/package.json
 COPY packages/scoring/package.json packages/scoring/package.json
 COPY packages/anti-gaming/package.json packages/anti-gaming/package.json
+COPY packages/ai-judge/package.json packages/ai-judge/package.json
 COPY packages/db/package.json packages/db/package.json
 RUN npm install --omit=dev --workspaces --include-workspace-root
 

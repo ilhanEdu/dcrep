@@ -11,3 +11,4 @@ export * from './platform';
 export * from './recompute-queue';
 export * from './ops';
 export * from './recognize';
+export * from './ai';

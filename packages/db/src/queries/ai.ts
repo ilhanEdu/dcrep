@@ -1,0 +1,186 @@
+/**
+ * AI-judge queries — server brains (per-server persistent judge memory),
+ * teach-by-example rows, and the judgment cache / budget counter.
+ */
+
+import { and, count, desc, eq, gte, sql } from 'drizzle-orm';
+import type { Database } from '../client';
+import {
+  aiScores,
+  brainExamples,
+  serverBrains,
+  type AiScore,
+  type BrainExample,
+  type ServerBrain,
+} from '../schema/ai';
+
+/** A brain + its teach examples, ready to build a judge prompt from. */
+export interface BrainWithExamples {
+  brain: ServerBrain;
+  examples: BrainExample[];
+}
+
+const DEFAULT_BRAIN: Omit<ServerBrain, 'serverId' | 'createdAt' | 'updatedAt'> = {
+  about: '',
+  values: [],
+  neverRewarded: '',
+  knowledge: '',
+  adoptedFrom: null,
+  version: 1,
+};
+
+/**
+ * Load a server's brain (default brain if the admin never customized) plus
+ * up to `maxExamples` teach examples, manual clicks first, newest first.
+ */
+export async function getServerBrain(
+  db: Database,
+  serverId: string,
+  maxExamples = 20,
+): Promise<BrainWithExamples> {
+  const [brain] = await db
+    .select()
+    .from(serverBrains)
+    .where(eq(serverBrains.serverId, serverId))
+    .limit(1);
+
+  const examples = await db
+    .select()
+    .from(brainExamples)
+    .where(eq(brainExamples.serverId, serverId))
+    .orderBy(
+      // Manual (admin-clicked) examples always outrank auto-harvested ones.
+      sql`case when ${brainExamples.source} = 'manual' then 0 else 1 end`,
+      desc(brainExamples.createdAt),
+    )
+    .limit(maxExamples);
+
+  return {
+    brain: brain ?? ({ serverId, ...DEFAULT_BRAIN } as ServerBrain),
+    examples,
+  };
+}
+
+export interface UpsertBrainInput {
+  about?: string;
+  values?: string[];
+  neverRewarded?: string;
+  knowledge?: string;
+  adoptedFrom?: string | null;
+}
+
+/** Create/update a brain. Every edit bumps `version` (busts the score cache). */
+export async function upsertServerBrain(
+  db: Database,
+  serverId: string,
+  input: UpsertBrainInput,
+): Promise<ServerBrain> {
+  const set: Record<string, unknown> = { version: sql`${serverBrains.version} + 1` };
+  if (input.about !== undefined) set.about = input.about;
+  if (input.values !== undefined) set.values = input.values;
+  if (input.neverRewarded !== undefined) set.neverRewarded = input.neverRewarded;
+  if (input.knowledge !== undefined) set.knowledge = input.knowledge;
+  if (input.adoptedFrom !== undefined) set.adoptedFrom = input.adoptedFrom;
+
+  const [row] = await db
+    .insert(serverBrains)
+    .values({
+      serverId,
+      about: input.about ?? '',
+      values: input.values ?? [],
+      neverRewarded: input.neverRewarded ?? '',
+      knowledge: input.knowledge ?? '',
+      adoptedFrom: input.adoptedFrom ?? null,
+    })
+    .onConflictDoUpdate({ target: serverBrains.serverId, set })
+    .returning();
+  return row!;
+}
+
+export interface AddBrainExampleInput {
+  serverId: string;
+  contentExcerpt: string;
+  verdict: 'great' | 'ok' | 'junk';
+  adminNote?: string | null;
+  source?: 'manual' | 'endorse' | 'flag';
+}
+
+/** Record a teach example and bump the brain version so future judgments see it. */
+export async function addBrainExample(db: Database, input: AddBrainExampleInput): Promise<void> {
+  await db.insert(brainExamples).values({
+    serverId: input.serverId,
+    contentExcerpt: input.contentExcerpt.slice(0, 500),
+    verdict: input.verdict,
+    adminNote: input.adminNote ?? null,
+    source: input.source ?? 'manual',
+  });
+  await db
+    .insert(serverBrains)
+    .values({ serverId: input.serverId })
+    .onConflictDoUpdate({
+      target: serverBrains.serverId,
+      set: { version: sql`${serverBrains.version} + 1` },
+    });
+}
+
+// ─── Judgment cache / audit / budget ─────────────────────────
+
+export async function getCachedAiScore(
+  db: Database,
+  serverId: string,
+  contentHash: string,
+  brainVersion: number,
+): Promise<AiScore | null> {
+  const [row] = await db
+    .select()
+    .from(aiScores)
+    .where(
+      and(
+        eq(aiScores.serverId, serverId),
+        eq(aiScores.contentHash, contentHash),
+        eq(aiScores.brainVersion, brainVersion),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+export async function saveAiScore(
+  db: Database,
+  input: {
+    serverId: string;
+    contentHash: string;
+    brainVersion: number;
+    score: number;
+    reason: string;
+    model: string;
+  },
+): Promise<void> {
+  await db.insert(aiScores).values(input).onConflictDoNothing();
+}
+
+/** API judgments made this calendar month (cache hits don't insert → free). */
+export async function monthlyAiJudgmentCount(db: Database, serverId: string): Promise<number> {
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const [row] = await db
+    .select({ n: count() })
+    .from(aiScores)
+    .where(and(eq(aiScores.serverId, serverId), gte(aiScores.createdAt, monthStart)));
+  return Number(row?.n ?? 0);
+}
+
+/** Recent judgments for the admin "Recent judgments" teach feed (week 2 UI). */
+export async function listRecentAiScores(
+  db: Database,
+  serverId: string,
+  limit = 50,
+): Promise<AiScore[]> {
+  return db
+    .select()
+    .from(aiScores)
+    .where(eq(aiScores.serverId, serverId))
+    .orderBy(desc(aiScores.createdAt))
+    .limit(limit);
+}

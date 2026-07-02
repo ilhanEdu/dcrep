@@ -20,6 +20,7 @@ import { runCleanup } from './cleanup-worker.js';
 import { runBackfillPoll, runWeeklyDigest, runWelcomePoll } from './digest-worker.js';
 import { enforceBlocks, runExpiryDowngrade, runMemberCapNotices } from './billing-worker.js';
 import { flushDailySummaries } from '../utils/dm-notifier.js';
+import { aiJudgeEnabled, aiJudgeQueueDepth } from '../services/ai-judge-service.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 const CHECK_TICK_MS = 15 * 60_000;
@@ -105,7 +106,8 @@ async function heartbeat(client: Client): Promise<void> {
   } catch {
     /* db unreachable — still log liveness */
   }
-  console.log(`[heartbeat] alive · guilds=${client.guilds.cache.size} · recompute_queue=${depth}`);
+  const ai = aiJudgeEnabled() ? ` · ai_judge_queue=${aiJudgeQueueDepth()}` : '';
+  console.log(`[heartbeat] alive · guilds=${client.guilds.cache.size} · recompute_queue=${depth}${ai}`);
 }
 
 export function stopScheduler(): void {
