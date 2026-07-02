@@ -600,6 +600,17 @@ export async function extendSubscription(
   return rows[0]?.currentPeriodEnd ?? new Date(Date.now() + periodDays * 86_400_000);
 }
 
+/**
+ * A server's plan with real-time expiry applied — the single source of truth
+ * for feature gating in both the web app and the bot. (Enforcement is still
+ * controlled by the BILLING_ENABLED env flag at the call sites.)
+ */
+export async function getEffectivePlan(db: Database, serverId: string): Promise<Plan> {
+  const sub = await getSubscription(db, serverId);
+  const expired = sub.currentPeriodEnd ? sub.currentPeriodEnd.getTime() < Date.now() : false;
+  return expired ? 'free' : sub.plan;
+}
+
 /** Find the server tied to a Stripe customer id (webhook events without metadata). */
 export async function serverIdByStripeCustomer(db: Database, customerId: string): Promise<string | null> {
   const [row] = await db

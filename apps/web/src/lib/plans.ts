@@ -19,9 +19,13 @@ export function planCardData(): PlanCard[] {
       highlight: plan === 'pro',
       features: [
         l.maxMembers ? `Up to ${l.maxMembers.toLocaleString()} members` : 'Unlimited members',
+        l.aiJudgePlatform
+          ? '🧠 AI quality judge included'
+          : '🧠 AI judge with your own API key (free tiers work)',
+        ...(l.aiInsights ? ['✨ AI member insights for mods'] : []),
         l.customWeights ? 'Custom scoring weights' : 'Default scoring weights',
         l.antiGamingDashboard ? 'Anti-gaming dashboard' : 'Core anti-gaming',
-        l.dataExport ? 'Data export' : 'No data export',
+        l.dataExport ? 'Data export (airdrop / whitelist ready)' : 'No data export',
         l.prioritySupport ? 'Priority support' : 'Community support',
       ],
     };

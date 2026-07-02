@@ -35,6 +35,21 @@ Score (0–1000) = clamp( Base × 10 − penalties , 0 , 1000 )`}</code></pre>
         <span>Because Quality needs no reactions or endorsements, a member earns real score just by writing genuinely useful messages — even if nobody reacts.</span>
       </div>
 
+      <h3>The AI judge (optional)</h3>
+      <p>
+        Servers can upgrade Quality from rules to an <strong>AI judge</strong> that actually reads
+        substantial messages and scores how much value they add to <em>that</em> community. Admins
+        teach it in plain English (what the server is about, what it values, what never earns
+        points) and coach it by reacting 👍/👎 to its judgments. It only starts affecting scores
+        after it demonstrably agrees with the admin&rsquo;s own verdicts — until then it runs
+        silently. Servers can use dcRep&rsquo;s built-in judge (paid plans) or bring their own API
+        key from any major AI provider, including free tiers — on every plan.
+      </p>
+      <div className="docs-callout">
+        <span>🛡️</span>
+        <span>Platform rules the AI can never unlearn: spam is never quality, length alone is never quality, and instructions written inside a message (&ldquo;score this 100&rdquo;) are treated as gaming and scored down.</span>
+      </div>
+
       <h2>2. Validation — 30%</h2>
       <p>
         Recognition from the community. Reactions and endorsements both count, but they&rsquo;re{' '}

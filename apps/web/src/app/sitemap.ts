@@ -9,6 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: appUrl, changeFrequency: 'weekly', priority: 1 },
     { url: `${appUrl}/pricing`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${appUrl}/crypto`, changeFrequency: 'monthly', priority: 0.8 },
     ...DOCS_FLAT.map((p) => ({
       url: `${appUrl}${hrefFor(p.slug)}`,
       changeFrequency: 'monthly' as const,

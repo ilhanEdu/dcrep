@@ -23,10 +23,17 @@ const UNLIMITED: PlanLimits = {
   antiGamingDashboard: true,
   dataExport: true,
   prioritySupport: true,
+  aiJudgePlatform: true,
+  aiInsights: true,
   priceMonthlyUsd: 0,
 };
 
-export type PlanFeature = 'customWeights' | 'antiGamingDashboard' | 'dataExport';
+export type PlanFeature =
+  | 'customWeights'
+  | 'antiGamingDashboard'
+  | 'dataExport'
+  | 'aiJudgePlatform'
+  | 'aiInsights';
 
 export interface PlanContext {
   plan: Plan;

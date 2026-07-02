@@ -7,9 +7,11 @@
  */
 
 import { revalidatePath } from 'next/cache';
+import { PLAN_LIMITS } from '@dcrep/shared';
 import {
   db,
   getContributionFeed,
+  getEffectivePlan,
   getInsightSubject,
   getProfile,
   getServerBrain,
@@ -34,6 +36,13 @@ export async function generateMemberInsight(
   serverMemberId: string,
 ): Promise<{ error?: string }> {
   const access = await requireMod(serverId);
+
+  // Plan gate (crypto billing): insights are a Pro feature when billing is on.
+  if (process.env.BILLING_ENABLED === 'true') {
+    const plan = await getEffectivePlan(db, access.server.id);
+    if (!PLAN_LIMITS[plan]?.aiInsights)
+      return { error: 'AI member insights are a Pro feature — upgrade in Admin → Billing.' };
+  }
 
   const subject = await getInsightSubject(db, access.server.id, serverMemberId);
   if (!subject) return { error: 'Member not found in this server.' };

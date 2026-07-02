@@ -4,8 +4,8 @@ export const metadata = { title: 'Plans & limits' };
 
 const PLANS: [string, string, string, string][] = [
   ['Free', '$0', 'Up to 500 members', 'Core scoring, tiers, profiles, leaderboards'],
-  ['Community', '$19/mo', 'Up to 5,000 members', 'Adds custom weights, anti-gaming dashboard, data export'],
-  ['Pro', '$49/mo', 'Up to 50,000 members', 'Everything in Community, plus priority support'],
+  ['Community', '$19/mo', 'Up to 5,000 members', 'Adds the built-in AI quality judge, custom weights, anti-gaming dashboard, data export'],
+  ['Pro', '$49/mo', 'Up to 50,000 members', 'Everything in Community, plus AI member insights and priority support'],
   ['Enterprise', '$199/mo', 'Unlimited members', 'Everything in Pro at any scale'],
 ];
 
@@ -32,6 +32,8 @@ export default function Plans() {
 
       <h2>What unlocks on paid plans</h2>
       <ul>
+        <li><strong>Built-in AI quality judge</strong> — dcRep's AI reads substantial messages and scores real contribution quality. (Every plan, including Free, can instead bring its own API key from any major provider — free tiers work.)</li>
+        <li><strong>AI member insights</strong> — one-click AI briefings on any member for mods (Pro and up).</li>
         <li><strong>Custom scoring weights</strong> — tune the component balance to your community.</li>
         <li><strong>Anti-gaming dashboard</strong> — the full flag review queue and evidence.</li>
         <li><strong>Data export</strong> — download server-wide reputation data.</li>

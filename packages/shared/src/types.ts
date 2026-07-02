@@ -175,5 +175,9 @@ export interface PlanLimits {
   antiGamingDashboard: boolean;
   dataExport: boolean;
   prioritySupport: boolean;
+  /** AI quality judge on dcRep's platform key. BYOK judging is free on EVERY plan. */
+  aiJudgePlatform: boolean;
+  /** AI member insights (mod briefings). */
+  aiInsights: boolean;
   priceMonthlyUsd: number;
 }

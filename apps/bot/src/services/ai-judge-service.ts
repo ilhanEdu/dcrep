@@ -12,10 +12,12 @@
  * logs — a judge outage can never affect message handling.
  */
 
+import { PLAN_LIMITS } from '@dcrep/shared';
 import {
   applyAiQuality,
   db,
   getCachedAiScore,
+  getEffectivePlan,
   getServerBrain,
   monthlyAiJudgmentCount,
   saveAiScore,
@@ -139,6 +141,13 @@ async function processJob(job: JudgeJob): Promise<void> {
   const resolved = resolveProviderConfig(brain);
   if (!resolved) return; // no usable key anywhere — judge silently sits out
   const { config, byok } = resolved;
+
+  // Plan gate (crypto billing): platform-key judging is a paid feature;
+  // BYOK judging stays free on every plan — the admin pays their own provider.
+  if (!byok && process.env.BILLING_ENABLED === 'true') {
+    const plan = await getEffectivePlan(db, job.serverId);
+    if (!PLAN_LIMITS[plan]?.aiJudgePlatform) return;
+  }
 
   // Cache: same message + same brain version + same model → free, no API call.
   const cached = await getCachedAiScore(

@@ -49,6 +49,8 @@ export const PLAN_LIMITS: Record<string, PlanLimits> = {
     antiGamingDashboard: false,
     dataExport: false,
     prioritySupport: false,
+    aiJudgePlatform: false,
+    aiInsights: false,
     priceMonthlyUsd: 0,
   },
   community: {
@@ -58,6 +60,8 @@ export const PLAN_LIMITS: Record<string, PlanLimits> = {
     antiGamingDashboard: true,
     dataExport: true,
     prioritySupport: false,
+    aiJudgePlatform: true,
+    aiInsights: false,
     priceMonthlyUsd: 19,
   },
   pro: {
@@ -67,6 +71,8 @@ export const PLAN_LIMITS: Record<string, PlanLimits> = {
     antiGamingDashboard: true,
     dataExport: true,
     prioritySupport: true,
+    aiJudgePlatform: true,
+    aiInsights: true,
     priceMonthlyUsd: 49,
   },
   enterprise: {
@@ -76,6 +82,8 @@ export const PLAN_LIMITS: Record<string, PlanLimits> = {
     antiGamingDashboard: true,
     dataExport: true,
     prioritySupport: true,
+    aiJudgePlatform: true,
+    aiInsights: true,
     priceMonthlyUsd: 199,
   },
 };

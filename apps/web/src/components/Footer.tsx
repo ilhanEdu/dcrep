@@ -7,6 +7,7 @@ const links = (addHref: string): { heading: string; items: { label: string; href
     items: [
       { label: 'How it works', href: '/docs/scoring' },
       { label: 'Pricing', href: '/pricing' },
+      { label: 'For crypto communities', href: '/crypto' },
       { label: 'Add to Discord', href: addHref },
     ],
   },
