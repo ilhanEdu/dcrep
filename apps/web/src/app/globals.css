@@ -926,3 +926,13 @@ label {
 @media (prefers-reduced-motion: reduce) {
   .lb-row { opacity: 1; animation: none; }
 }
+
+/* ── Twemoji — consistent emoji artwork on every OS ─────────── */
+img.emoji {
+  height: 1.05em;
+  width: 1.05em;
+  margin: 0 0.05em 0 0.1em;
+  vertical-align: -0.15em;
+  display: inline-block;
+  pointer-events: none;
+}
