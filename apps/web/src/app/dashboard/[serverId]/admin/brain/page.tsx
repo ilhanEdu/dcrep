@@ -4,22 +4,46 @@
  * it by clicking 👍/👎 on real judgments.
  */
 
-import { db, getServerBrain, listRecentJudgments } from '@dcrep/db';
+import { db, getServerBrain, listRecentJudgments, monthlyAiJudgmentCount } from '@dcrep/db';
 import { requireAdmin } from '@/lib/session';
 import { ServerNav } from '@/components/ServerNav';
 import { relativeTime } from '@/lib/display';
 import { BrainForm } from './BrainForm';
 import { TeachButtons } from './TeachButtons';
-import { saveBrain, teachVerdict } from './actions';
+import { ShareBrain } from './ShareBrain';
+import { adoptBrainCode, saveBrain, teachVerdict } from './actions';
 
 export const dynamic = 'force-dynamic';
 
+const MONTHLY_BUDGET = Number(process.env.AI_JUDGE_MONTHLY_BUDGET) || 10_000;
+
 export default async function BrainPage({ params }: { params: { serverId: string } }) {
   const access = await requireAdmin(params.serverId);
-  const [{ brain, examples }, judgments] = await Promise.all([
+  const [{ brain, examples }, judgments, usedThisMonth] = await Promise.all([
     getServerBrain(db, access.server.id),
     listRecentJudgments(db, access.server.id, 50),
+    monthlyAiJudgmentCount(db, access.server.id),
   ]);
+
+  const byok = brain.aiProvider !== 'platform' && Boolean(brain.aiApiKeyEnc);
+  const budgetPct = Math.min(100, Math.round((usedThisMonth / MONTHLY_BUDGET) * 100));
+
+  const shareCode =
+    'dcrep-brain:' +
+    Buffer.from(
+      JSON.stringify({
+        v: 1,
+        about: brain.about,
+        values: Array.isArray(brain.values) ? brain.values : [],
+        neverRewarded: brain.neverRewarded,
+        knowledge: brain.knowledge,
+        examples: examples
+          .filter((e) => e.source === 'manual')
+          .slice(0, 20)
+          .map((e) => ({ contentExcerpt: e.contentExcerpt, verdict: e.verdict, adminNote: e.adminNote })),
+      }),
+      'utf8',
+    ).toString('base64url');
 
   return (
     <main className="page" style={{ maxWidth: 900 }}>
@@ -33,6 +57,30 @@ export default async function BrainPage({ params }: { params: { serverId: string
           becomes part of your server&apos;s permanent brain.
         </p>
       </div>
+
+      <section className="card" style={{ marginBottom: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="row-between">
+          <div className="eyebrow">AI usage · this month</div>
+          <span className="mono" style={{ fontSize: 13, fontWeight: 600 }}>
+            {byok
+              ? `${usedThisMonth.toLocaleString()} judgments · your own key (no cap)`
+              : `${usedThisMonth.toLocaleString()} / ${MONTHLY_BUDGET.toLocaleString()}`}
+          </span>
+        </div>
+        {!byok && (
+          <div style={{ height: 8, borderRadius: 4, background: 'var(--surface-2)', border: '1px solid var(--border)', overflow: 'hidden' }}>
+            <div style={{
+              width: `${budgetPct}%`, height: '100%', borderRadius: 4,
+              background: budgetPct >= 90 ? 'var(--bad)' : budgetPct >= 70 ? 'var(--warn, #e0913a)' : 'var(--good)',
+            }} />
+          </div>
+        )}
+        <p style={{ fontSize: 12, color: 'var(--text-3)', margin: 0, lineHeight: 1.5 }}>
+          {byok
+            ? 'Judgments run on the API key you provided — dcRep never caps them.'
+            : 'When the monthly budget runs out, scoring falls back to the built-in rules until it resets. Bring your own key below for uncapped judging (free-tier providers work).'}
+        </p>
+      </section>
 
       <BrainForm
         serverId={params.serverId}
@@ -90,6 +138,8 @@ export default async function BrainPage({ params }: { params: { serverId: string
           </div>
         )}
       </section>
+
+      <ShareBrain serverId={params.serverId} shareCode={shareCode} adopt={adoptBrainCode} />
     </main>
   );
 }

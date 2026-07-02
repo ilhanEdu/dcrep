@@ -3,7 +3,7 @@
  * events, and links to config / billing / audit / danger.
  */
 
-import { db, getLeaderboard, getRecentScoreEvents, getServerStats } from '@dcrep/db';
+import { db, getLeaderboard, getRecentScoreEvents, getServerBrain, getServerStats } from '@dcrep/db';
 import { requireAdmin } from '@/lib/session';
 import { ServerNav } from '@/components/ServerNav';
 import { SetupBanner } from '@/components/SetupBanner';
@@ -13,11 +13,13 @@ export const dynamic = 'force-dynamic';
 
 export default async function AdminHome({ params }: { params: { serverId: string } }) {
   const access = await requireAdmin(params.serverId);
-  const [stats, top, events] = await Promise.all([
+  const [stats, top, events, { brain, examples }] = await Promise.all([
     getServerStats(db, access.server.id),
     getLeaderboard(db, access.server.id, 'top', 5),
     getRecentScoreEvents(db, access.server.id, 20),
+    getServerBrain(db, access.server.id, 1),
   ]);
+  const brainUntrained = !brain.about.trim() && examples.length === 0;
 
   const links = [
     { href: 'config', label: 'Server config', desc: 'Channels, weights, tiers, roles' },
@@ -31,6 +33,20 @@ export default async function AdminHome({ params }: { params: { serverId: string
     <main className="page">
       <ServerNav serverId={params.serverId} serverName={access.server.name} active="admin" isMod={access.isMod} isAdmin={access.isAdmin} />
       {!access.server.setupComplete && <SetupBanner serverId={params.serverId} isAdmin={access.isAdmin} />}
+
+      {access.server.setupComplete && brainUntrained && (
+        <a href={`/dashboard/${params.serverId}/admin/brain`} className="card"
+          style={{ display: 'flex', alignItems: 'center', gap: 14, padding: 16, marginBottom: 20, border: '1px solid color-mix(in oklab, var(--accent-2) 40%, var(--border))' }}>
+          <span style={{ fontSize: 22 }}>🧠</span>
+          <span style={{ flex: 1 }}>
+            <span style={{ display: 'block', fontSize: 14.5, fontWeight: 700 }}>Teach your AI brain</span>
+            <span style={{ display: 'block', fontSize: 12.5, color: 'var(--text-3)', marginTop: 2 }}>
+              2 minutes: tell the judge what quality means in this community — it scores like you would.
+            </span>
+          </span>
+          <span className="chip" style={{ background: 'color-mix(in oklab, var(--accent-2) 20%, transparent)', color: 'var(--accent-2)' }}>Set up →</span>
+        </a>
+      )}
 
       <div className="stat-grid" style={{ marginBottom: 22 }}>
         <Stat value={stats.members} label="Members" />

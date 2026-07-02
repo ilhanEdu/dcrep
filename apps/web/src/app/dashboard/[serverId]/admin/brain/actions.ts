@@ -99,6 +99,64 @@ export async function saveBrain(
   return {};
 }
 
+// ─── Share-codes ─────────────────────────────────────────────
+// A share-code is a base64url JSON export of the brain's teachable parts —
+// text fields + manually-taught examples. Never includes provider config or
+// keys. Any admin can adopt one and edit on top.
+
+interface ShareCodePayload {
+  v: 1;
+  about: string;
+  values: string[];
+  neverRewarded: string;
+  knowledge: string;
+  examples: { contentExcerpt: string; verdict: 'great' | 'ok' | 'junk'; adminNote: string | null }[];
+}
+
+export async function adoptBrainCode(
+  serverId: string,
+  code: string,
+): Promise<{ error?: string }> {
+  const access = await requireAdmin(serverId);
+
+  let payload: ShareCodePayload;
+  try {
+    const raw = Buffer.from(code.trim().replace(/^dcrep-brain:/, ''), 'base64url').toString('utf8');
+    payload = JSON.parse(raw) as ShareCodePayload;
+    if (payload.v !== 1) throw new Error('version');
+  } catch {
+    return { error: "That doesn't look like a valid brain share code." };
+  }
+
+  const values = (Array.isArray(payload.values) ? payload.values : [])
+    .filter((v) => VALUE_KEYS.has(v))
+    .slice(0, 4);
+
+  await upsertServerBrain(db, access.server.id, {
+    about: clampText(payload.about, 300),
+    values,
+    neverRewarded: clampText(payload.neverRewarded, 500),
+    knowledge: clampText(payload.knowledge, 2000),
+    adoptedFrom: 'share-code',
+  });
+
+  const examples = (Array.isArray(payload.examples) ? payload.examples : []).slice(0, 20);
+  for (const ex of examples) {
+    if (!ex || typeof ex.contentExcerpt !== 'string' || !ex.contentExcerpt.trim()) continue;
+    if (ex.verdict !== 'great' && ex.verdict !== 'ok' && ex.verdict !== 'junk') continue;
+    await addBrainExample(db, {
+      serverId: access.server.id,
+      contentExcerpt: clampText(ex.contentExcerpt, 500),
+      verdict: ex.verdict,
+      adminNote: ex.adminNote ? clampText(ex.adminNote, 200) : null,
+      source: 'manual',
+    });
+  }
+
+  revalidatePath(`/dashboard/${serverId}/admin/brain`);
+  return {};
+}
+
 export async function teachVerdict(
   serverId: string,
   contentHash: string,

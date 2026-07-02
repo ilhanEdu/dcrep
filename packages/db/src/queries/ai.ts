@@ -124,15 +124,31 @@ export interface AddBrainExampleInput {
   source?: 'manual' | 'endorse' | 'flag';
 }
 
+/** Newest auto-harvested examples kept per server (manual ones are never pruned). */
+const MAX_AUTO_EXAMPLES = 30;
+
 /** Record a teach example and bump the brain version so future judgments see it. */
 export async function addBrainExample(db: Database, input: AddBrainExampleInput): Promise<void> {
+  const source = input.source ?? 'manual';
   await db.insert(brainExamples).values({
     serverId: input.serverId,
     contentExcerpt: input.contentExcerpt.slice(0, 500),
     verdict: input.verdict,
     adminNote: input.adminNote ?? null,
-    source: input.source ?? 'manual',
+    source,
   });
+  if (source !== 'manual') {
+    // Rotate auto-harvested examples so manual clicks always win the prompt.
+    await db.execute(sql`
+      delete from brain_examples
+      where server_id = ${input.serverId} and source != 'manual'
+        and id not in (
+          select id from brain_examples
+          where server_id = ${input.serverId} and source != 'manual'
+          order by created_at desc limit ${MAX_AUTO_EXAMPLES}
+        )
+    `);
+  }
   await db
     .insert(serverBrains)
     .values({ serverId: input.serverId })
@@ -140,6 +156,25 @@ export async function addBrainExample(db: Database, input: AddBrainExampleInput)
       target: serverBrains.serverId,
       set: { version: sql`${serverBrains.version} + 1` },
     });
+}
+
+/** True if this exact excerpt is already a teach example (harvest dedup). */
+export async function hasBrainExample(
+  db: Database,
+  serverId: string,
+  contentExcerpt: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: brainExamples.id })
+    .from(brainExamples)
+    .where(
+      and(
+        eq(brainExamples.serverId, serverId),
+        eq(brainExamples.contentExcerpt, contentExcerpt.slice(0, 500)),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
 }
 
 // ─── Judgment cache / audit / budget ─────────────────────────
