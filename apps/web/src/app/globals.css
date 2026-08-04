@@ -1047,3 +1047,33 @@ img.emoji {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ── App bar on narrow screens ──────────────────────────────────
+   The bar is a single flex row with a fixed 18px gap and a full-width
+   "Sign in with Discord" button, so on a 375px viewport the button ran past
+   the right edge and dragged the whole document into horizontal scroll —
+   every page, not just one. Tighten the gutters and let the CTA shrink. */
+@media (max-width: 560px) {
+  .appbar {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  /* Secondary nav is reachable from the footer and the docs sidebar; the
+     sign-in CTA is what matters at this width. */
+  .appbar .navlink {
+    display: none;
+  }
+  .appbar .btn {
+    padding-inline: 14px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+
+/* Nothing should ever push the document sideways. A single overflowing child
+   used to make every page horizontally scrollable on mobile. */
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+}

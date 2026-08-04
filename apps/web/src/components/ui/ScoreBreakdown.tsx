@@ -47,7 +47,7 @@ export function ScoreBreakdown({ scores, score }: { scores: ComponentScores; sco
         ))}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}>
+      <div className="grid-quad" style={{ gap: 14 }}>
         {COMPONENTS.map((c) => (
           <div
             key={c.key}
