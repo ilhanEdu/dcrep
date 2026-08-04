@@ -1,10 +1,8 @@
 import { NextResponse } from 'next/server';
 import {
   db,
-  extendSubscription,
   getCryptoInvoice,
-  markInvoicePaid,
-  recordPromoRedemption,
+  settleCryptoInvoice,
   trackFunnelEvent,
   txHashUsed,
 } from '@dcrep/db';
@@ -22,7 +20,7 @@ export async function POST(req: Request) {
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   // Verification hits a public RPC — keep it modestly rate-limited.
-  if (!(await rateLimit(`crypto-verify:${session.user.id}`, 20, 60_000)).ok)
+  if (!(await rateLimit(`crypto-verify:${session.user.id}`, 20, 60_000, { onBackendFailure: 'closed' })).ok)
     return NextResponse.json({ error: 'Too many requests. Wait a moment.' }, { status: 429 });
 
   const { invoiceId, txHash } = (await req.json()) as { invoiceId?: string; txHash?: string };
@@ -73,34 +71,37 @@ export async function POST(req: Request) {
     }
   }
 
-  // Settle the invoice first — the conditional update + tx_hash UNIQUE
-  // constraint make this the serialization point, so concurrent verifies of
-  // the same invoice (or the same hash on another invoice) can't double-grant.
-  let settled: boolean;
+  // Settle + grant in ONE transaction. The conditional update + tx_hash UNIQUE
+  // constraint make this the serialization point, so concurrent verifies of the
+  // same invoice (or the same hash on another invoice) can't double-grant — and
+  // if the grant fails, the settlement rolls back with it rather than consuming
+  // the customer's payment for nothing.
+  let settlement: Awaited<ReturnType<typeof settleCryptoInvoice>>;
   try {
-    settled = await markInvoicePaid(db, invoice.id, hash, result.from ?? null);
+    settlement = await settleCryptoInvoice(db, {
+      invoiceId: invoice.id,
+      serverId: invoice.serverId,
+      plan: invoice.plan,
+      periodDays: invoice.periodDays,
+      txHash: hash,
+      payerAddress: result.from ?? null,
+      promoCodeId: invoice.promoCodeId,
+      discordUserId: session.user.id,
+    });
   } catch (err) {
     // tx_hash unique violation — the hash settled another invoice concurrently.
-    captureError(err, { scope: 'crypto-verify', invoiceId: invoice.id });
-    return NextResponse.json({ error: 'This transaction has already been used.' }, { status: 400 });
+    // Anything else rolled back cleanly, so the caller can safely retry.
+    captureError(err, { scope: 'crypto-verify', invoiceId: invoice.id, txHash: hash });
+    return NextResponse.json(
+      {
+        error:
+          'We could not confirm this payment. Nothing was charged twice — retry in a moment, and contact support if it keeps failing.',
+      },
+      { status: 400 },
+    );
   }
-  if (!settled) return NextResponse.json({ ok: true, alreadyPaid: true });
-
-  // Grant access — atomically stacks time onto any remaining paid period.
-  const currentPeriodEnd = await extendSubscription(
-    db,
-    invoice.serverId,
-    invoice.plan,
-    invoice.periodDays,
-  );
-  if (invoice.promoCodeId) {
-    await recordPromoRedemption(db, {
-      promoId: invoice.promoCodeId,
-      serverId: invoice.serverId,
-      discordUserId: session.user.id,
-      invoiceId: invoice.id,
-    });
-  }
+  if (!settlement.settled) return NextResponse.json({ ok: true, alreadyPaid: true });
+  const currentPeriodEnd = settlement.currentPeriodEnd!;
 
   void trackFunnelEvent(db, 'plan_activated', invoice.serverId, {
     plan: invoice.plan,

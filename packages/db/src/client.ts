@@ -23,6 +23,15 @@ function createDb() {
 
 export type Database = ReturnType<typeof createDb>;
 
+/**
+ * Anything that can run queries: the pooled client, or an open transaction.
+ *
+ * Query helpers take this rather than `Database` so the same helper composes
+ * inside `db.transaction(...)` — required wherever two writes must both land
+ * or neither (e.g. settling a payment and granting the plan it paid for).
+ */
+export type Executor = Database | Parameters<Parameters<Database['transaction']>[0]>[0];
+
 let instance: Database | null = null;
 function resolve(): Database {
   return (instance ??= createDb());
