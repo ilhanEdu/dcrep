@@ -34,13 +34,24 @@ export async function recordReaction(
   // Self-reactions don't count.
   if (contribution.authorId === input.reactorServerMemberId) return null;
 
-  await db.insert(reactions).values({
-    contributionId: contribution.id,
-    reactorServerMemberId: input.reactorServerMemberId,
-    emoji: input.emoji,
-    reactorTier: input.reactorTier,
-    weight: input.weight,
-  });
+  // Idempotent per (contribution, reactor, emoji): a redelivered reactionAdd
+  // would otherwise insert a second row and inflate the author's Validation.
+  const inserted = await db
+    .insert(reactions)
+    .values({
+      contributionId: contribution.id,
+      reactorServerMemberId: input.reactorServerMemberId,
+      emoji: input.emoji,
+      reactorTier: input.reactorTier,
+      weight: input.weight,
+    })
+    .onConflictDoNothing({
+      target: [reactions.contributionId, reactions.reactorServerMemberId, reactions.emoji],
+    })
+    .returning({ id: reactions.id });
+
+  // Nothing changed → no recompute needed for this duplicate delivery.
+  if (inserted.length === 0) return null;
   return contribution.authorId;
 }
 

@@ -7,6 +7,7 @@ import {
   real,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
@@ -50,6 +51,9 @@ export const contributions = pgTable(
     byMember: index('contrib_by_member').on(t.serverMemberId),
     byMessage: index('contrib_by_message').on(t.messageDiscordId),
     byHash: index('contrib_by_hash').on(t.contentHash),
+    // One contribution per Discord message. Gateway redelivery (resume /
+    // at-least-once) previously scored the same message more than once.
+    uniqMessage: uniqueIndex('uniq_contribution_message').on(t.messageDiscordId),
   }),
 );
 

@@ -21,6 +21,14 @@ export interface RecordContributionInput {
   type?: ContributionType;
 }
 
+/**
+ * Record a scored message.
+ *
+ * Idempotent on `message_discord_id`: the Discord gateway delivers at-least-once
+ * and replays events after a resume, so the same message can arrive twice. Each
+ * arrival used to insert a second contribution and score the member again.
+ * Returns the existing row unchanged when the message was already scored.
+ */
 export async function recordContribution(
   db: Database,
   input: RecordContributionInput,
@@ -38,8 +46,16 @@ export async function recordContribution(
       qualityScore: input.qualityScore,
       type: input.type ?? 'message',
     })
+    .onConflictDoNothing({ target: contributions.messageDiscordId })
     .returning();
-  return row!;
+  if (row) return row;
+
+  const [existing] = await db
+    .select()
+    .from(contributions)
+    .where(eq(contributions.messageDiscordId, input.messageDiscordId))
+    .limit(1);
+  return existing!;
 }
 
 /** Void every contribution tied to a deleted message; returns affected member ids. */

@@ -5,6 +5,7 @@ import {
   pgTable,
   real,
   text,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { serverMembers } from './members';
@@ -50,6 +51,9 @@ export const scoreHistory = pgTable(
   },
   (t) => ({
     byMemberDate: index('score_history_by_member_date').on(t.serverMemberId, t.date),
+    // One snapshot per member per day — makes the daily write a real upsert
+    // instead of a racy read-then-insert.
+    uniqMemberDate: uniqueIndex('uniq_score_history_member_date').on(t.serverMemberId, t.date),
   }),
 );
 
