@@ -235,6 +235,22 @@ export async function monthlyAiJudgmentCount(db: Database, serverId: string): Pr
   return Number(row?.n ?? 0);
 }
 
+/**
+ * Judgments across ALL servers this calendar month — the platform-wide spend
+ * counter for the operator's own API key. The per-server count multiplies by
+ * server count and so bounds nothing on its own.
+ */
+export async function platformMonthlyAiJudgmentCount(db: Database): Promise<number> {
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const [row] = await db
+    .select({ n: count() })
+    .from(aiScores)
+    .where(gte(aiScores.createdAt, monthStart));
+  return Number(row?.n ?? 0);
+}
+
 export interface RecentJudgment {
   contentHash: string;
   score: number;

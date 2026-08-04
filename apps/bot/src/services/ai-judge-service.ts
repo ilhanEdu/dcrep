@@ -20,6 +20,7 @@ import {
   getEffectivePlan,
   getServerBrain,
   monthlyAiJudgmentCount,
+  platformMonthlyAiJudgmentCount,
   saveAiScore,
   type BrainExample,
   type ServerBrain,
@@ -50,6 +51,16 @@ const MAX_PENDING = 200;
 const MIN_HEURISTIC = Number(process.env.AI_JUDGE_MIN_HEURISTIC) || 25;
 /** Per-server monthly API-judgment cap (plan tiers come later). */
 const MONTHLY_BUDGET = Number(process.env.AI_JUDGE_MONTHLY_BUDGET) || 10_000;
+/**
+ * Platform-wide monthly ceiling on judgments billed to the OPERATOR's key.
+ *
+ * The per-server cap alone does not bound spend: it multiplies by server count,
+ * so 100 servers on the default cap authorizes a million calls a month against
+ * one API key. This is the number that actually protects the bank account, and
+ * it is enforced regardless of how many servers exist.
+ */
+const PLATFORM_MONTHLY_BUDGET =
+  Number(process.env.AI_JUDGE_PLATFORM_MONTHLY_BUDGET) || 50_000;
 /** Re-check a server's budget only every N enqueues (cheap approximation). */
 const BUDGET_CHECK_EVERY = 25;
 
@@ -164,9 +175,12 @@ async function processJob(job: JudgeJob): Promise<void> {
     return;
   }
 
-  // The platform budget protects the OPERATOR's key. BYOK servers spend
-  // their own money on their own rate limits — no platform cap.
-  if (!byok && (await budgetExhausted(job.serverId))) return;
+  // Budgets protect the OPERATOR's key. BYOK servers spend their own money on
+  // their own rate limits, so neither cap applies to them.
+  if (!byok) {
+    if (await platformBudgetExhausted()) return;
+    if (await budgetExhausted(job.serverId)) return;
+  }
 
   const caller = resolveCaller(config);
   const verdict = await judgeMessage(caller, toBrainInput(brain), toExampleInputs(examples), {
@@ -203,6 +217,37 @@ async function blendIn(job: JudgeJob, aiScore: number): Promise<void> {
   for (const serverMemberId of affected) queueRecompute(serverMemberId);
 }
 
+/**
+ * Platform-wide budget gate. Checked before the per-server one so a single
+ * server can never spend the whole platform allowance, and re-synced from the
+ * DB on the same cadence so a restart can't reset it to zero.
+ */
+let platformBudget: { count: number; sinceCheck: number; monthKey: string } | null = null;
+
+async function platformBudgetExhausted(): Promise<boolean> {
+  const monthKey = new Date().toISOString().slice(0, 7);
+  if (
+    !platformBudget ||
+    platformBudget.monthKey !== monthKey ||
+    platformBudget.sinceCheck >= BUDGET_CHECK_EVERY
+  ) {
+    const used = await platformMonthlyAiJudgmentCount(db);
+    platformBudget = { count: used, sinceCheck: 0, monthKey };
+  }
+  platformBudget.sinceCheck++;
+
+  if (platformBudget.count >= PLATFORM_MONTHLY_BUDGET) {
+    if (platformBudget.count % 100 === 0) {
+      console.error(
+        `[ai-judge] PLATFORM budget exhausted (${platformBudget.count}/${PLATFORM_MONTHLY_BUDGET}) — platform-key judging paused until next month`,
+      );
+    }
+    platformBudget.count++; // keep the modulo from spamming every call
+    return true;
+  }
+  return false;
+}
+
 /** Budget gate with an in-memory counter refreshed from the DB periodically. */
 async function budgetExhausted(serverId: string): Promise<boolean> {
   const monthKey = new Date().toISOString().slice(0, 7);
@@ -230,6 +275,7 @@ function bumpBudget(serverId: string): void {
     entry.count++;
     entry.exhausted = entry.count >= MONTHLY_BUDGET;
   }
+  if (platformBudget) platformBudget.count++;
 }
 
 function toBrainInput(brain: ServerBrain): BrainInput {

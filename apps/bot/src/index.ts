@@ -76,6 +76,23 @@ async function shutdown(signal: string) {
 process.once('SIGINT', () => void shutdown('SIGINT'));
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
+// The bot deliberately fire-and-forgets a lot of background work (`void p.catch`
+// on enqueues, notifications, anti-gaming scans). Any rejection that escapes one
+// of those would otherwise terminate the process on Node >=15 and take the whole
+// gateway connection with it. Log and keep serving; a genuinely broken process
+// still fails its next operation loudly.
+process.on('unhandledRejection', (reason) => {
+  console.error('[bot] unhandled rejection (continuing):', reason);
+});
+
+// An uncaught exception leaves the process in an undefined state, so here we do
+// exit — but deliberately, after flushing, so the host restarts us cleanly
+// instead of the runtime killing us mid-write.
+process.on('uncaughtException', (err) => {
+  console.error('[bot] uncaught exception — shutting down:', err);
+  void shutdown('uncaughtException').catch(() => process.exit(1));
+});
+
 main().catch((err) => {
   console.error('[bot] fatal startup error:', err);
   process.exit(1);

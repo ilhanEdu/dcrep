@@ -34,11 +34,47 @@ function heuristicType(message: Message): ChannelType {
  * Resolve a channel's type + scoring weight for the given dcRep server.
  * `weight` is the admin-configured multiplier (default 1).
  */
+/**
+ * Channel config changes only when an admin edits it, but it was read from the
+ * database on *every scored message*. A short TTL removes that round-trip from
+ * the hot path while keeping edits visible within a minute.
+ */
+const CONFIG_TTL_MS = 60_000;
+const CACHE_MAX = 10_000;
+const configCache = new Map<
+  string,
+  { value: { channelType: ChannelType; customWeight: number | null } | null; expiresAt: number }
+>();
+
+/** Drop cached channel config (call after an admin edit). */
+export function invalidateChannelConfig(serverId?: string): void {
+  if (!serverId) return configCache.clear();
+  for (const key of configCache.keys()) {
+    if (key.startsWith(`${serverId}:`)) configCache.delete(key);
+  }
+}
+
 export async function resolveChannel(
   serverId: string,
   message: Message,
 ): Promise<{ type: ChannelType; weight: number }> {
-  const configured = await getChannelConfig(db, serverId, message.channelId).catch(() => null);
+  const key = `${serverId}:${message.channelId}`;
+  const now = Date.now();
+  const hit = configCache.get(key);
+
+  let configured: { channelType: ChannelType; customWeight: number | null } | null;
+  if (hit && hit.expiresAt > now) {
+    configured = hit.value;
+  } else {
+    // A config read failure falls back to the name heuristic rather than
+    // dropping the message — but is not cached, so it retries next time.
+    const fetched = await getChannelConfig(db, serverId, message.channelId).catch(() => undefined);
+    if (fetched === undefined) return { type: heuristicType(message), weight: 1 };
+    configured = fetched;
+    if (configCache.size > CACHE_MAX) configCache.clear();
+    configCache.set(key, { value: configured, expiresAt: now + CONFIG_TTL_MS });
+  }
+
   if (configured) {
     return { type: configured.channelType, weight: configured.customWeight ?? 1 };
   }
