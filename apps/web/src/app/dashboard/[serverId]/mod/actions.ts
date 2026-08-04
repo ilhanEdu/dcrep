@@ -10,9 +10,14 @@ export async function reviewFlag(
   serverId: string,
   flagId: string,
   status: 'confirmed' | 'dismissed',
-): Promise<void> {
+): Promise<{ error?: string }> {
   const access = await requireMod(serverId);
-  await resolveFlag(db, flagId, status, access.serverMemberId, access.server.id);
+  // resolveFlag scopes the write to this server, so a flag id from another
+  // server simply doesn't match rather than being silently reviewable here.
+  const resolved = await resolveFlag(db, flagId, status, access.serverMemberId, access.server.id);
+  if (!resolved) return { error: 'That flag no longer exists in this server.' };
+
   revalidatePath(`/dashboard/${serverId}/mod`);
   revalidatePath(`/dashboard/${serverId}/mod/flags`);
+  return {};
 }

@@ -17,6 +17,7 @@ export {
   type JudgeProviderConfig,
 } from './providers.js';
 export { resolveCaller, type ResolveCallerOptions } from './resolve.js';
+export { validateProviderBaseUrl, type BaseUrlCheck } from './base-url.js';
 export {
   buildInsightPrompt,
   parseInsight,

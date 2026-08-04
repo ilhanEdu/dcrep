@@ -7,31 +7,21 @@ const nextConfig = {
     remotePatterns: [{ protocol: 'https', hostname: 'cdn.discordapp.com' }],
   },
   async headers() {
-    // Baseline hardening headers (C16) + a Content-Security-Policy (D20). The app
-    // uses React inline `style=` attributes, so style-src needs 'unsafe-inline';
-    // dev needs 'unsafe-eval' for HMR.
-    const dev = process.env.NODE_ENV !== 'production';
-    const csp = [
-      "default-src 'self'",
-      `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
-      "style-src 'self' 'unsafe-inline'",
-      // cdn.jsdelivr.net serves the pinned Twemoji SVGs (consistent emoji).
-      "img-src 'self' data: https://cdn.discordapp.com https://cdn.jsdelivr.net",
-      "font-src 'self' data:",
-      "connect-src 'self' https://discord.com https://api.stripe.com",
-      "form-action 'self' https://discord.com https://checkout.stripe.com",
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-    ].join('; ');
+    // Baseline hardening headers (C16).
+    //
+    // The Content-Security-Policy is NOT set here any more — it's built
+    // per-request in src/middleware.ts so each response carries a fresh script
+    // nonce. A static header can't do that, which is why this used to fall back
+    // to `script-src 'unsafe-inline'` and neutralize its own policy.
     return [
       {
         source: '/:path*',
         headers: [
-          { key: 'Content-Security-Policy', value: csp },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          // microphone=(self): required by the voice assistant. Camera stays denied.
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
           { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
         ],
       },

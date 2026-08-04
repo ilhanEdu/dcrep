@@ -9,6 +9,7 @@
  */
 
 import type { ModelCaller } from './types.js';
+import { validateProviderBaseUrl } from './base-url.js';
 
 export interface OpenAICompatOptions {
   baseUrl: string;
@@ -24,7 +25,14 @@ interface ChatCompletionResponse {
 }
 
 export function createOpenAICompatCaller(opts: OpenAICompatOptions): ModelCaller {
-  const url = `${opts.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  // Re-validate at call time, not just where the admin saved it: base URLs
+  // persisted before validation existed would otherwise still be fetched, and
+  // this is the only choke point every judge + insight call passes through.
+  const checked = validateProviderBaseUrl(opts.baseUrl);
+  if (!checked.ok) {
+    throw new Error(`Refusing to call judge provider: ${checked.error ?? 'invalid base URL'}`);
+  }
+  const url = `${checked.url}/chat/completions`;
   const timeoutMs = opts.timeoutMs ?? 30_000;
 
   const request = async (system: string, user: string, jsonMode: boolean): Promise<Response> => {
@@ -45,6 +53,9 @@ export function createOpenAICompatCaller(opts: OpenAICompatOptions): ModelCaller
         Authorization: `Bearer ${opts.apiKey}`,
       },
       body: JSON.stringify(body),
+      // A 3xx to an internal address would sidestep the base-URL check, and it
+      // would also forward the admin's API key to the redirect target.
+      redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     });
   };
@@ -56,8 +67,11 @@ export function createOpenAICompatCaller(opts: OpenAICompatOptions): ModelCaller
       res = await request(system, user, false);
     }
     if (!res.ok) {
-      const detail = await res.text().catch(() => '');
-      throw new Error(`Judge provider HTTP ${res.status}: ${detail.slice(0, 300)}`);
+      // Deliberately does NOT include the response body. Echoing it turned any
+      // reachable endpoint into a readable one (the error surfaces to the admin
+      // who chose the URL), which is the difference between a blind SSRF and an
+      // exfiltration channel.
+      throw new Error(`Judge provider returned HTTP ${res.status}.`);
     }
 
     const json = (await res.json()) as ChatCompletionResponse;

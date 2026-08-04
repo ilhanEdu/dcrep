@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   if (!isSameOrigin(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   const session = await getSession();
   if (!session?.user?.id) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const limited = await rateLimit(`checkout:${session.user.id}`, 10, 60_000);
+  const limited = await rateLimit(`checkout:${session.user.id}`, 10, 60_000, { onBackendFailure: 'closed' });
   if (!limited.ok) return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
 
   const { serverId, plan } = (await req.json()) as { serverId?: string; plan?: Plan };

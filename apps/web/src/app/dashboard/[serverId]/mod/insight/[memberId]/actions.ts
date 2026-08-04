@@ -28,14 +28,31 @@ import {
 } from '@dcrep/ai-judge';
 import { decryptCredential } from '@dcrep/shared/credentials';
 import { requireMod } from '@/lib/session';
+import { rateLimit } from '@/lib/rate-limit';
 
 const REGEN_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The 24h per-member cooldown bounds repeat generations for one member, but not
+ * the total: a mod could walk the whole member list and bill one LLM call per
+ * member per day to the platform key. These cap the aggregate.
+ */
+const INSIGHTS_PER_MOD_PER_HOUR = 10;
+const INSIGHTS_PER_SERVER_PER_DAY = 50;
 
 export async function generateMemberInsight(
   serverId: string,
   serverMemberId: string,
 ): Promise<{ error?: string }> {
   const access = await requireMod(serverId);
+
+  const [byMod, byServer] = await Promise.all([
+    rateLimit(`insight:mod:${access.discordUserId}`, INSIGHTS_PER_MOD_PER_HOUR, 60 * 60_000, { onBackendFailure: 'closed' }),
+    rateLimit(`insight:server:${access.server.id}`, INSIGHTS_PER_SERVER_PER_DAY, 24 * 60 * 60_000, { onBackendFailure: 'closed' }),
+  ]);
+  if (!byMod.ok || !byServer.ok) {
+    return { error: 'Too many insights generated recently. Try again a little later.' };
+  }
 
   // Plan gate (crypto billing): insights are a Pro feature when billing is on.
   if (process.env.BILLING_ENABLED === 'true') {

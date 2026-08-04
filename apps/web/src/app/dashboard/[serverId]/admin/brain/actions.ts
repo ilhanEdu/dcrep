@@ -16,6 +16,7 @@ import {
   upsertServerBrain,
 } from '@dcrep/db';
 import { isProviderId, PROVIDERS } from '@dcrep/ai-judge/providers';
+import { validateProviderBaseUrl } from '@dcrep/ai-judge';
 import {
   credentialEncryptionAvailable,
   encryptCredential,
@@ -71,9 +72,17 @@ export async function saveBrain(
     aiModel = clampText(input.model, 128);
     if (!aiModel) return { error: 'Pick or type a model for your provider.' };
     const meta = PROVIDERS[provider];
-    aiBaseUrl = clampText(input.baseUrl, 300) || meta.baseUrl || null;
-    if (meta.protocol === 'openai-compat' && !aiBaseUrl)
+    const requestedBaseUrl = clampText(input.baseUrl, 300) || meta.baseUrl || '';
+    if (meta.protocol === 'openai-compat' && !requestedBaseUrl)
       return { error: 'This provider needs a base URL.' };
+
+    if (requestedBaseUrl) {
+      // The base URL is fetched server-side, so an unvalidated one is an SSRF
+      // primitive against our own network. Validate before it is ever stored.
+      const checked = validateProviderBaseUrl(requestedBaseUrl);
+      if (!checked.ok) return { error: checked.error };
+      aiBaseUrl = checked.url!;
+    }
 
     const newKey = input.apiKey?.trim();
     if (newKey) {
