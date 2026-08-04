@@ -13,14 +13,22 @@
  */
 
 import type { Client } from 'discord.js';
+import { ALERT_COLORS, createLogger, sendAdminAlert } from '@dcrep/shared';
 import { db, getJobLastRuns, markJobRun, recomputeQueueDepth } from '@dcrep/db';
 import { runDecay } from './decay-worker.js';
 import { runArchetypes } from './archetype-worker.js';
 import { runCleanup } from './cleanup-worker.js';
 import { runBackfillPoll, runWeeklyDigest, runWelcomePoll } from './digest-worker.js';
-import { enforceBlocks, runExpiryDowngrade, runMemberCapNotices } from './billing-worker.js';
+import {
+  enforceBlocks,
+  runExpiryDowngrade,
+  runMemberCapNotices,
+  runPaymentReconciliation,
+} from './billing-worker.js';
 import { flushDailySummaries } from '../utils/dm-notifier.js';
 import { aiJudgeEnabled, aiJudgeQueueDepth } from '../services/ai-judge-service.js';
+
+const log = createLogger('scheduler');
 
 const DAY_MS = 24 * 60 * 60_000;
 const CHECK_TICK_MS = 15 * 60_000;
@@ -37,6 +45,7 @@ const JOBS: Job[] = [
   { name: 'decay', intervalMs: DAY_MS, run: () => runDecay() },
   { name: 'cleanup', intervalMs: DAY_MS, run: () => runCleanup() },
   { name: 'plan-expiry', intervalMs: DAY_MS, run: () => runExpiryDowngrade() },
+  { name: 'payment-reconciliation', intervalMs: DAY_MS, run: () => runPaymentReconciliation() },
   { name: 'dm-summary', intervalMs: DAY_MS, run: (c) => flushDailySummaries(c) },
   { name: 'weekly-digest', intervalMs: 7 * DAY_MS, run: (c) => runWeeklyDigest(c) },
   { name: 'member-cap-notice', intervalMs: 7 * DAY_MS, run: (c) => runMemberCapNotices(c) },
@@ -72,11 +81,21 @@ async function checkDueJobs(client: Client): Promise<void> {
 }
 
 async function safe(label: string, fn: () => Promise<unknown>): Promise<void> {
+  const startedAt = Date.now();
   try {
-    const r = await fn();
-    console.log(`[worker:${label}]`, r ?? 'ok');
+    const result = await fn();
+    log.info('worker completed', { worker: label, durationMs: Date.now() - startedAt, result });
   } catch (err) {
-    console.error(`[worker:${label}] failed:`, err);
+    log.error('worker failed', { worker: label, durationMs: Date.now() - startedAt, err });
+    // A worker that silently stops is indistinguishable from one with nothing
+    // to do, so failures escalate rather than sitting in stdout.
+    if (shouldAlert(`worker:${label}`)) {
+      await sendAdminAlert({
+        title: `⚠️ Worker failed: ${label}`,
+        description: err instanceof Error ? err.message.slice(0, 500) : String(err).slice(0, 500),
+        color: ALERT_COLORS.warn,
+      });
+    }
   }
 }
 
@@ -98,16 +117,58 @@ export function startScheduler(client: Client): void {
   );
 }
 
+/**
+ * Alert thresholds. A heartbeat that only writes to stdout on a host nobody
+ * tails is not monitoring — these are the conditions worth waking someone for.
+ */
+const QUEUE_DEPTH_ALERT = Number(process.env.RECOMPUTE_QUEUE_ALERT) || 5_000;
+/** Don't re-alert on the same condition more than once an hour. */
+const ALERT_COOLDOWN_MS = 60 * 60_000;
+const lastAlertAt = new Map<string, number>();
+
+function shouldAlert(key: string): boolean {
+  const now = Date.now();
+  if (now - (lastAlertAt.get(key) ?? 0) < ALERT_COOLDOWN_MS) return false;
+  lastAlertAt.set(key, now);
+  return true;
+}
+
 async function heartbeat(client: Client): Promise<void> {
   // §7.9 — periodic liveness + queue-depth signal for monitoring.
   let depth = -1;
+  let dbOk = true;
   try {
     depth = await recomputeQueueDepth(db);
-  } catch {
-    /* db unreachable — still log liveness */
+  } catch (err) {
+    dbOk = false;
+    log.error('heartbeat could not reach the database', { err });
   }
-  const ai = aiJudgeEnabled() ? ` · ai_judge_queue=${aiJudgeQueueDepth()}` : '';
-  console.log(`[heartbeat] alive · guilds=${client.guilds.cache.size} · recompute_queue=${depth}${ai}`);
+
+  log.info('heartbeat', {
+    guilds: client.guilds.cache.size,
+    recomputeQueueDepth: depth,
+    aiJudgeQueueDepth: aiJudgeEnabled() ? aiJudgeQueueDepth() : undefined,
+    dbOk,
+    wsPing: client.ws.ping,
+  });
+
+  if (!dbOk && shouldAlert('db-unreachable')) {
+    await sendAdminAlert({
+      title: '🚨 Bot cannot reach the database',
+      description: 'The recompute queue depth probe failed. Scoring is likely stalled.',
+      color: ALERT_COLORS.danger,
+    });
+  }
+
+  // A backlog that keeps growing means recomputes are failing or too slow —
+  // scores silently stop reflecting reality, which nobody notices from outside.
+  if (depth > QUEUE_DEPTH_ALERT && shouldAlert('queue-depth')) {
+    await sendAdminAlert({
+      title: '⚠️ Recompute backlog is growing',
+      description: `${depth.toLocaleString()} members are queued for recompute (threshold ${QUEUE_DEPTH_ALERT.toLocaleString()}). Scores are falling behind.`,
+      color: ALERT_COLORS.warn,
+    });
+  }
 }
 
 export function stopScheduler(): void {
