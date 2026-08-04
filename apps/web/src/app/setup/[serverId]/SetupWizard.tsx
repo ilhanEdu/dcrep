@@ -112,7 +112,7 @@ export function SetupWizard({
 
       {step === 2 && (
         <Card title="Scoring weights" hint="dcRep ships with balanced defaults. You can fine-tune these later in Admin → Config.">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12 }}>
+          <div className="grid-quad">
             {[['Quality', 35], ['Validation', 30], ['Impact', 20], ['Consistency', 15]].map(([name, w]) => (
               <div key={name as string} className="stat">
                 <div className="stat-value">{w}%</div>
