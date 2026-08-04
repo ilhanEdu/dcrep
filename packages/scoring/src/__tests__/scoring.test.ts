@@ -6,6 +6,7 @@ import {
   aggregateQuality,
   aggregateValidation,
   applyDecay,
+  buildLadder,
   capEndorsements,
   computeArchetypes,
   computeBase,
@@ -15,6 +16,7 @@ import {
   evaluateBadges,
   isLowEffort,
   nextTier,
+  normalizeWeights,
   scoreContributionQuality,
   tierForScore,
   totalPenalties,
@@ -251,6 +253,80 @@ describe('composite + tiers', () => {
   it('validateLadder enforces 7 strictly-increasing tiers from 0', () => {
     expect(() => validateLadder([...DEFAULT_TIERS])).not.toThrow();
     expect(() => validateLadder([...DEFAULT_TIERS].slice(0, 6))).toThrow();
+  });
+});
+
+describe('custom scoring weights', () => {
+  it('normalizeWeights converts admin integers (sum 100) to fractions (sum 1)', () => {
+    expect(normalizeWeights({ Q: 35, V: 30, I: 20, C: 15 })).toEqual({
+      Q: 0.35,
+      V: 0.3,
+      I: 0.2,
+      C: 0.15,
+    });
+  });
+
+  it('normalizeWeights rejects anything that is not a valid 100-point split', () => {
+    expect(normalizeWeights({ Q: 50, V: 30, I: 20, C: 15 })).toBeNull(); // sums to 115
+    expect(normalizeWeights({ Q: 35, V: 30, I: 20 })).toBeNull(); // missing C
+    expect(normalizeWeights({ Q: -10, V: 60, I: 30, C: 20 })).toBeNull(); // negative
+    expect(normalizeWeights({ Q: 'a', V: 30, I: 20, C: 15 })).toBeNull();
+    expect(normalizeWeights(null)).toBeNull();
+    expect(normalizeWeights('35,30,20,15')).toBeNull();
+  });
+
+  it('computeBase actually honours custom weights', () => {
+    const components = { Q: 100, V: 0, I: 0, C: 0 };
+    // All weight on Q → base is Q itself, not the default 0.35 * Q.
+    const allQ = normalizeWeights({ Q: 100, V: 0, I: 0, C: 0 })!;
+    expect(computeBase(components, allQ)).toBe(100);
+    expect(computeBase(components)).toBe(35);
+  });
+
+  it('computeComposite honours custom weights end to end', () => {
+    const components = { Q: 100, V: 0, I: 0, C: 0 };
+    const allQ = normalizeWeights({ Q: 100, V: 0, I: 0, C: 0 })!;
+    const custom = computeComposite(components, 0, undefined, allQ);
+    const preset = computeComposite(components, 0);
+    expect(custom.score).toBe(1000);
+    expect(preset.score).toBe(350);
+    expect(custom.score).not.toBe(preset.score);
+  });
+});
+
+describe('custom tier ladder', () => {
+  const overrides = DEFAULT_TIERS.map((t) => ({ tierNumber: t.level, minScore: t.minScore }));
+
+  it('buildLadder maps stored tier_configs rows onto the default ladder', () => {
+    const ladder = buildLadder(overrides);
+    expect(ladder).not.toBeNull();
+    expect(ladder!.map((t) => t.minScore)).toEqual(DEFAULT_TIERS.map((t) => t.minScore));
+    // Labels and colors are never admin-controlled.
+    expect(ladder!.map((t) => t.label)).toEqual(DEFAULT_TIERS.map((t) => t.label));
+  });
+
+  it('buildLadder applies custom thresholds', () => {
+    const raised = overrides.map((o) => (o.tierNumber === 6 ? { ...o, minScore: 950 } : o));
+    const ladder = buildLadder(raised)!;
+    expect(ladder[6]!.minScore).toBe(950);
+    expect(tierForScore(900, ladder).tier).toBe('expert');
+    expect(tierForScore(900).tier).toBe('legend'); // default ladder still says legend
+  });
+
+  it('buildLadder returns null on an unusable ladder so callers fall back', () => {
+    expect(buildLadder(overrides.slice(0, 5))).toBeNull(); // incomplete
+    expect(buildLadder(overrides.map((o) => ({ ...o, minScore: 100 })))).toBeNull(); // not increasing
+    expect(
+      buildLadder(overrides.map((o) => (o.tierNumber === 0 ? { ...o, minScore: 50 } : o))),
+    ).toBeNull(); // lowest tier must start at 0
+  });
+
+  it('computeComposite tiers against the custom ladder', () => {
+    const raised = overrides.map((o) => (o.tierNumber === 6 ? { ...o, minScore: 950 } : o));
+    const ladder = buildLadder(raised)!;
+    const components = { Q: 90, V: 90, I: 90, C: 90 };
+    expect(computeComposite(components, 0, ladder).tier).toBe('expert');
+    expect(computeComposite(components, 0).tier).toBe('legend');
   });
 });
 

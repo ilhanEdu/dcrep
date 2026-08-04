@@ -47,5 +47,33 @@ export function validateLadder(ladder: TierDefinition[]): TierDefinition[] {
   return ladder;
 }
 
+/**
+ * Build a server's custom tier ladder from stored `tier_configs` rows.
+ *
+ * Labels/colors/levels always come from `DEFAULT_TIERS`; admins only control
+ * the thresholds. Returns `null` — so callers fall back to the defaults — when
+ * the overrides are incomplete or fail `validateLadder`, because a half-applied
+ * ladder would silently mis-tier every member in the server.
+ */
+export function buildLadder(
+  overrides: readonly { tierNumber: number; minScore: number }[],
+): readonly TierDefinition[] | null {
+  if (overrides.length !== DEFAULT_TIERS.length) return null;
+
+  const byLevel = new Map(overrides.map((o) => [o.tierNumber, o.minScore]));
+  const ladder: TierDefinition[] = [];
+  for (const def of DEFAULT_TIERS) {
+    const minScore = byLevel.get(def.level);
+    if (minScore === undefined || !Number.isFinite(minScore)) return null;
+    ladder.push({ ...def, minScore: Math.round(minScore) });
+  }
+
+  try {
+    return validateLadder(ladder);
+  } catch {
+    return null;
+  }
+}
+
 export const tierLevel = (tier: Tier): number =>
   DEFAULT_TIERS.find((t) => t.tier === tier)?.level ?? 0;

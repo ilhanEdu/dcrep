@@ -1,4 +1,5 @@
 export * from './resolve';
+export * from './scoring-config';
 export * from './contributions';
 export * from './reactions';
 export * from './recompute';

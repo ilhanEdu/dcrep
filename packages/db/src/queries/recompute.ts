@@ -12,14 +12,17 @@ import {
   aggregateImpact,
   aggregateQuality,
   aggregateValidation,
+  applyDecay,
   capEndorsements,
   computeComposite,
   computeConsistency,
+  tierForScore,
   tierLevel,
 } from '@dcrep/scoring';
-import { dayKey, SYBIL_SUSPECT_WEIGHT } from '@dcrep/shared';
+import { dayKey, SYBIL_SUSPECT_WEIGHT, TIER_BY_NAME } from '@dcrep/shared';
 import type { ContributionFeatures, Tier } from '@dcrep/shared';
 import type { Database } from '../client';
+import { getServerScoringConfig } from './scoring-config';
 import {
   bookmarks,
   contributions,
@@ -189,7 +192,45 @@ export async function recomputeMemberScore(
   const penaltyPoints = penRows.reduce((s, p) => s + p.amount, 0);
 
   // ── Composite + persist ─────────────────────────────────────
-  const result = computeComposite({ Q: q, V: v, I: i, C: consistency.score }, penaltyPoints);
+  // The server's own weights + tier ladder, not the engine defaults. Both are
+  // admin-configurable and were previously never read back on the scoring path.
+  const scoringConfig = await getServerScoringConfig(db, member.serverId);
+  const windowed = computeComposite(
+    { Q: q, V: v, I: i, C: consistency.score },
+    penaltyPoints,
+    scoringConfig.ladder,
+    scoringConfig.weights,
+  );
+
+  // ── Inactivity decay, applied HERE and only here ────────────
+  //
+  // Decay used to be a second writer: a daily worker subtracted points from
+  // `server_members.score`, and the next recompute recalculated that same column
+  // from the 30-day window and wiped the subtraction. Two sources of truth for
+  // one column meant scores moved unpredictably, and the worker's tier-floor
+  // protection silently evaporated on the member's next message.
+  //
+  // Now the window is the only source of truth and decay is a deterministic
+  // function of it: same stored state always yields the same score, and the
+  // floor is honoured on every path rather than in one worker.
+  const decay = applyDecay({
+    currentScore: windowed.score,
+    lastActiveAt: member.lastActive,
+    now,
+    perDay: scoringConfig.decayPerDay,
+    paused: member.vacationMode || scoringConfig.decayPaused,
+    highestTierEverHeld: TIER_BY_NAME[member.highestTier] ?? null,
+    ladder: scoringConfig.ladder,
+  });
+
+  const result =
+    decay.decayApplied > 0
+      ? {
+          ...windowed,
+          score: decay.newScore,
+          tier: tierForScore(decay.newScore, scoringConfig.ladder).tier,
+        }
+      : windowed;
 
   const previous = { score: member.score, tier: member.tier };
   const highestTier =
@@ -226,9 +267,12 @@ export async function recomputeMemberScore(
     )[0]?.[0] ?? 'Q') as 'Q' | 'V' | 'I' | 'C' | 'penalty';
     await db.insert(scoreEvents).values({
       serverMemberId,
-      component: dominant,
+      component: decay.decayApplied > 0 ? 'decay' : dominant,
       delta: totalDelta,
-      reason: 'recompute',
+      reason:
+        decay.decayApplied > 0
+          ? `Inactivity decay (${decay.daysInactive}d${decay.floored ? ', tier floor' : ''})`
+          : 'recompute',
     });
   }
 
@@ -272,12 +316,6 @@ async function upsertDailyHistory(
   snap: HistorySnapshot,
 ): Promise<void> {
   const date = dayKey(now);
-  const existing = await db
-    .select({ id: scoreHistory.id })
-    .from(scoreHistory)
-    .where(and(eq(scoreHistory.serverMemberId, serverMemberId), eq(scoreHistory.date, date)))
-    .limit(1);
-
   const values = {
     qScore: snap.q,
     vScore: snap.v,
@@ -288,9 +326,15 @@ async function upsertDailyHistory(
     tier: snap.tier,
   };
 
-  if (existing[0]) {
-    await db.update(scoreHistory).set(values).where(eq(scoreHistory.id, existing[0].id));
-  } else {
-    await db.insert(scoreHistory).values({ serverMemberId, date, ...values });
-  }
+  // Single atomic upsert against uniq_score_history_member_date. The previous
+  // SELECT-then-INSERT/UPDATE let two concurrent recomputes on the same day both
+  // miss the read and both insert, producing duplicate daily rows that then
+  // corrupted the previous-snapshot delta above.
+  await db
+    .insert(scoreHistory)
+    .values({ serverMemberId, date, ...values })
+    .onConflictDoUpdate({
+      target: [scoreHistory.serverMemberId, scoreHistory.date],
+      set: values,
+    });
 }
