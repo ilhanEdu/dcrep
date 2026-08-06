@@ -4,7 +4,7 @@
  * `upsertSubscription` (which keeps servers.plan in sync) from ./web.
  */
 
-import { and, desc, eq, gt, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Plan } from '@dcrep/shared';
 import type { Database, Executor } from '../client';
 import { extendSubscription } from './web';
@@ -601,7 +601,15 @@ export async function getPlatformStats(db: Database): Promise<PlatformStats> {
   };
 }
 
-/** Servers whose paid plan has expired and should be downgraded to free. */
+/**
+ * Servers whose paid plan has expired — read-only, for reporting.
+ *
+ * Do NOT use this to drive a downgrade. Acting on this list means writing to
+ * rows that were checked earlier, and a customer who renews in that window has
+ * the period they just paid for overwritten. Use
+ * `downgradeExpiredPaidServers`, which re-checks the condition in the UPDATE
+ * itself.
+ */
 export async function expiredPaidServers(db: Database): Promise<string[]> {
   const rows = await db
     .select({ serverId: subscriptions.serverId })
@@ -615,4 +623,44 @@ export async function expiredPaidServers(db: Database): Promise<string[]> {
       ),
     );
   return rows.map((r) => r.serverId);
+}
+
+/**
+ * Downgrade every expired paid plan to free, atomically.
+ *
+ * The expiry job used to list expired servers and then write `plan='free',
+ * current_period_end=null` to each in a loop. That is a check-then-act race on
+ * the one thing that must never lose one: a customer who renews *after* the
+ * list is read but *before* their row is reached has their freshly-extended
+ * period overwritten with null — money taken, access revoked, and no record
+ * that it happened. The window is the whole duration of the loop, and it lands
+ * on precisely the population most likely to be paying right now: people whose
+ * plan just lapsed.
+ *
+ * Re-checking `current_period_end < now()` in the UPDATE's own WHERE clause
+ * closes it — a renewal that lands first simply excludes the row from the
+ * update. `servers.plan` is mirrored in the same transaction so the two can
+ * never disagree.
+ */
+export async function downgradeExpiredPaidServers(db: Database): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    const downgraded = await tx
+      .update(subscriptions)
+      .set({ plan: 'free', status: 'canceled' as never, currentPeriodEnd: null })
+      .where(
+        and(
+          sql`${subscriptions.plan} <> 'free'`,
+          eq(subscriptions.status, 'active'),
+          isNotNull(subscriptions.currentPeriodEnd),
+          sql`${subscriptions.currentPeriodEnd} < now()`,
+        ),
+      )
+      .returning({ serverId: subscriptions.serverId });
+
+    const ids = downgraded.map((r) => r.serverId);
+    if (ids.length > 0) {
+      await tx.update(servers).set({ plan: 'free' }).where(inArray(servers.id, ids));
+    }
+    return ids;
+  });
 }

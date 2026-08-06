@@ -3,10 +3,11 @@
  * from stored contributions / endorsements. Used by the monthly archetype worker.
  */
 
-import { and, eq, gte, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, sql } from 'drizzle-orm';
 import type { ArchetypeSignals } from '@dcrep/scoring';
 import type { Database } from '../client';
-import { contributions, endorsements, serverMembers } from '../schema/index';
+import { archetypes, contributions, endorsements, serverMembers } from '../schema/index';
+import type { Archetype } from '../schema/index';
 
 export async function gatherArchetypeSignals(
   db: Database,
@@ -57,7 +58,65 @@ export async function allServerMemberIds(db: Database, serverId: string): Promis
 }
 
 /** All server-member ids across all servers. */
+export interface UpsertArchetypeInput {
+  serverMemberId: string;
+  primaryArchetype: Archetype['primaryArchetype'];
+  secondaryArchetypes: unknown;
+  computedAt: Date;
+}
+
+/**
+ * Write a member's archetype assignment.
+ *
+ * `server_member_id` is unique, so this is a real upsert. The worker used to
+ * select-then-insert-or-update in the application, which is a check-then-act
+ * race that two overlapping runs could turn into a unique-violation crash
+ * mid-sweep.
+ */
+export async function upsertArchetype(
+  db: Database,
+  input: UpsertArchetypeInput,
+): Promise<void> {
+  await db
+    .insert(archetypes)
+    .values({
+      serverMemberId: input.serverMemberId,
+      primaryArchetype: input.primaryArchetype,
+      secondaryArchetypes: input.secondaryArchetypes as never,
+      computedAt: input.computedAt,
+    })
+    .onConflictDoUpdate({
+      target: archetypes.serverMemberId,
+      set: {
+        primaryArchetype: input.primaryArchetype,
+        secondaryArchetypes: input.secondaryArchetypes as never,
+        computedAt: input.computedAt,
+      },
+    });
+}
+
 export async function allMemberIds(db: Database): Promise<string[]> {
   const rows = await db.select({ id: serverMembers.id }).from(serverMembers);
+  return rows.map((r) => r.id);
+}
+
+/**
+ * One keyset-paginated page of member ids, ordered by id.
+ *
+ * `allMemberIds` selects every member row on the platform into memory at once,
+ * which is the same shape the decay worker was rewritten to avoid — it does not
+ * survive a real member count on a 512MB instance. Callers that walk the whole
+ * table should page instead.
+ */
+export async function memberIdPage(
+  db: Database,
+  opts: { afterId?: string; limit?: number } = {},
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: serverMembers.id })
+    .from(serverMembers)
+    .where(opts.afterId ? gt(serverMembers.id, opts.afterId) : undefined)
+    .orderBy(serverMembers.id)
+    .limit(opts.limit ?? 500);
   return rows.map((r) => r.id);
 }

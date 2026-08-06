@@ -6,9 +6,13 @@
  */
 
 import { SlashCommandBuilder } from 'discord.js';
-import { and, eq, gte } from 'drizzle-orm';
 import { VALIDATION } from '@dcrep/scoring';
-import { createNotification, db, endorsements, recordEndorsement, resolveContext } from '@dcrep/db';
+import {
+  createNotification,
+  db,
+  recordPeerEndorsementWithinCap,
+  resolveContext,
+} from '@dcrep/db';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { contextFor, type Command } from './_shared.js';
 import { queueRecompute } from '../services/score-service.js';
@@ -41,21 +45,11 @@ export const endorseCommand: Command = {
 
     const target = await resolveContext(db, guildInput(interaction.guild), userInput(targetUser));
 
-    // Enforce the per-endorser daily cap.
-    const since = new Date(Date.now() - VALIDATION.endorsementCapWindowHours * 3_600_000);
-    const recent = await db
-      .select({ id: endorsements.id })
-      .from(endorsements)
-      .where(
-        and(
-          eq(endorsements.endorserServerMemberId, endorser.serverMember.id),
-          eq(endorsements.type, 'peer'),
-          gte(endorsements.createdAt, since),
-        ),
-      );
-    if (recent.length >= VALIDATION.endorsementCapPerMember) {
+    // §privacy — an opted-out member is not part of the reputation system, so
+    // there is nothing to endorse and no notification to send.
+    if (target.serverMember.optedOut) {
       await interaction.editReply({
-        content: `You’ve used all ${VALIDATION.endorsementCapPerMember} endorsements for today. They refresh on a rolling 24h window.`,
+        content: 'That member has opted out of dcRep, so they can’t be endorsed.',
       });
       return;
     }
@@ -75,14 +69,30 @@ export const endorseCommand: Command = {
     );
 
     const weight = VALIDATION.endorsementWeightByTier[endorser.serverMember.tier] ?? 0;
-    await recordEndorsement(db, {
-      endorserServerMemberId: endorser.serverMember.id,
-      targetServerMemberId: target.serverMember.id,
-      type: 'peer',
-      weight,
-      reason: interaction.options.getString('reason') ?? undefined,
-      sybilFlagged,
-    });
+
+    // The rolling cap is counted and enforced inside one transaction. Reading
+    // the count here and inserting afterwards let two concurrent /endorse
+    // invocations both observe the same "not yet at the cap" and both write —
+    // and this cap is the only bound on how much reputation one account can
+    // hand out in a day.
+    const remaining = await recordPeerEndorsementWithinCap(
+      db,
+      {
+        endorserServerMemberId: endorser.serverMember.id,
+        targetServerMemberId: target.serverMember.id,
+        weight,
+        reason: interaction.options.getString('reason') ?? undefined,
+        sybilFlagged,
+      },
+      VALIDATION.endorsementCapPerMember,
+      VALIDATION.endorsementCapWindowHours,
+    );
+    if (remaining === null) {
+      await interaction.editReply({
+        content: `You’ve used all ${VALIDATION.endorsementCapPerMember} endorsements for today. They refresh on a rolling 24h window.`,
+      });
+      return;
+    }
     queueRecompute(target.serverMember.id);
 
     await createNotification(db, {
@@ -94,7 +104,7 @@ export const endorseCommand: Command = {
     }).catch(() => {});
 
     await interaction.editReply({
-      content: `✅ You endorsed **${targetUser.username}**.${weight === 0 ? ' (Your endorsement carries no weight yet — build your own reputation first.)' : ''}`,
+      content: `✅ You endorsed **${targetUser.username}**. ${remaining} left today.${weight === 0 ? ' (Your endorsement carries no weight yet — build your own reputation first.)' : ''}`,
     });
 
     // §11 — scan for endorsement rings / sybil clusters after the fact.

@@ -65,7 +65,6 @@ const PLATFORM_MONTHLY_BUDGET =
 const BUDGET_CHECK_EVERY = 25;
 
 const queue: JudgeJob[] = [];
-let running = false;
 let dropped = 0;
 const budgetCounters = new Map<string, { count: number; sinceCheck: number; exhausted: boolean }>();
 
@@ -126,24 +125,46 @@ export function enqueueJudgment(job: JudgeJob): void {
     return;
   }
   queue.push(job);
-  void pump();
+  schedulePump();
 }
 
+/**
+ * The in-flight drain, or null when idle. Doubles as the re-entrancy guard and
+ * as the handle `drainJudgeQueue` awaits.
+ */
+let pumping: Promise<void> | null = null;
+
 async function pump(): Promise<void> {
-  if (running) return;
-  running = true;
-  try {
-    while (queue.length > 0) {
-      const job = queue.shift()!;
-      try {
-        await processJob(job);
-      } catch (err) {
-        console.error(`[ai-judge] judgment failed for ${job.contentHash.slice(0, 8)}:`, err);
-      }
+  while (queue.length > 0) {
+    const job = queue.shift()!;
+    try {
+      await processJob(job);
+    } catch (err) {
+      console.error(`[ai-judge] judgment failed for ${job.contentHash.slice(0, 8)}:`, err);
     }
-  } finally {
-    running = false;
   }
+}
+
+function schedulePump(): void {
+  if (pumping) return;
+  pumping = pump().finally(() => {
+    pumping = null;
+    // A job enqueued between the loop exiting and this callback running would
+    // otherwise sit in the queue with nothing scheduled to drain it.
+    if (queue.length > 0) schedulePump();
+  });
+}
+
+/**
+ * Wait for queued judgments to finish (graceful shutdown).
+ *
+ * Shutdown drained the score queue but not this one, so every deploy discarded
+ * whatever was still pending here. That is survivable while the judge runs in
+ * shadow mode; once the blend is live a dropped judgment is a contribution
+ * permanently scored on the heuristic alone.
+ */
+export function drainJudgeQueue(): Promise<void> {
+  return pumping ?? Promise.resolve();
 }
 
 async function processJob(job: JudgeJob): Promise<void> {

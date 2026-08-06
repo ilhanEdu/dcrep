@@ -8,9 +8,8 @@
  */
 
 import type { Message } from 'discord.js';
-import { contentHash, round } from '@dcrep/shared';
-import { scoreContributionQuality, QUALITY } from '@dcrep/scoring';
-import { floodingMultiplier, qualifiesAsHelpful } from '@dcrep/anti-gaming';
+import { contentHash } from '@dcrep/shared';
+import { QUALITY } from '@dcrep/scoring';
 import {
   bumpThreadEngagement,
   channelMessageCount24h,
@@ -22,6 +21,7 @@ import {
   touchActivity,
 } from '@dcrep/db';
 import { extractFeatures } from '../lib/feature-extract.js';
+import { scoreMessage } from '../lib/score-message.js';
 import { isServerApproved } from '../lib/waitlist.js';
 import { resolveChannel } from '../lib/channel.js';
 import { guildInput, userInput } from '../lib/discord-map.js';
@@ -64,35 +64,17 @@ export async function onMessageCreate(message: Message): Promise<void> {
     channelMessageCount24h(db, serverMember.id, message.channelId),
   ]);
 
-  // §11 — fake-helpful gate: a help-channel reply only earns help credit if it
-  // clears the substance bar (length / code / link / steps).
-  const isHelpReply = channelType === 'help' && features.isThreadReply;
-  const helpfulQualifies =
-    !isHelpReply ||
-    qualifiesAsHelpful({
-      memberId: serverMember.id,
-      length: features.length,
-      hasCodeBlock: features.hasCodeBlock,
-      linkCount: features.linkCount,
-      hasSteps: features.hasSteps,
-      postedAt: message.createdAt,
-      firstReactionAt: null,
-    });
-
-  let quality = scoreContributionQuality({
+  const { quality, type, isHelpReply, helpfulQualifies } = scoreMessage({
     content: message.content,
     channelType,
+    channelWeight,
     features,
     isDuplicate,
+    // Counted before this message's row exists, so it is already exclusive.
+    priorTodayInChannel: priorToday,
+    serverMemberId: serverMember.id,
+    postedAt: message.createdAt,
   });
-
-  // §11 — channel-flooding diminishing returns: the Nth message in this channel
-  // over the trailing 24h is worth a shrinking fraction (1.0, 0.6, 0.36, …).
-  const floodFactor = floodingMultiplier(priorToday);
-  if (floodFactor < 1) quality = round(quality * floodFactor);
-
-  // Admin-configured per-channel weight override (default 1).
-  if (channelWeight !== 1) quality = round(quality * channelWeight);
 
   await recordContribution(db, {
     serverMemberId: serverMember.id,
@@ -103,7 +85,7 @@ export async function onMessageCreate(message: Message): Promise<void> {
     content: message.content,
     features,
     qualityScore: quality,
-    type: isHelpReply && helpfulQualifies ? 'help_answer' : 'message',
+    type,
   });
 
   // Nothing below reads lastActive, so don't make the message wait on it.

@@ -31,16 +31,18 @@ import {
   type Message,
 } from 'discord.js';
 import { contentHash } from '@dcrep/shared';
-import { QUALITY, scoreContributionQuality } from '@dcrep/scoring';
+import { QUALITY } from '@dcrep/scoring';
 import {
   db,
   getContributionByMessage,
   isDuplicateForMember,
   recordContribution,
   resolveContext,
-  touchActivity,
+  resolveServer,
+  syncLastActiveFromContributions,
 } from '@dcrep/db';
 import { extractFeatures } from '../lib/feature-extract.js';
+import { scoreMessage } from '../lib/score-message.js';
 import { resolveChannel } from '../lib/channel.js';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { queueRecompute } from '../services/score-service.js';
@@ -141,6 +143,21 @@ export async function runBackfill(
     }
   }
 
+  // Pull `last_active` back to each member's newest replayed message. Rows the
+  // replay created default it to now, so without this every member in a
+  // months-dormant server finishes onboarding looking active today.
+  if (scored > 0) {
+    try {
+      const server = await resolveServer(db, guildInput(guild));
+      const corrected = await syncLastActiveFromContributions(db, server.id);
+      if (corrected > 0) {
+        console.log(`[backfill] ${guild.id}: corrected last_active for ${corrected} member(s)`);
+      }
+    } catch (err) {
+      console.error(`[backfill] ${guild.id}: last_active reconciliation failed:`, err);
+    }
+  }
+
   return { channels: channelCount, scored, truncated };
 }
 
@@ -160,8 +177,25 @@ async function scoreHistoricalMessage(message: Message): Promise<boolean> {
   const features = extractFeatures({ content: message.content, isThreadReply: isThread, mentionsCount: message.mentions.users.size });
   const hash = contentHash(message.content);
   const isDuplicate = await isDuplicateForMember(db, serverMember.id, hash, QUALITY.originalityWindowHours);
-  let quality = scoreContributionQuality({ content: message.content, channelType, features, isDuplicate });
-  if (channelWeight !== 1) quality = Math.round(quality * channelWeight);
+
+  // Scored by the same rules as a live message. Backfill previously granted
+  // `help_answer` to *any* thread reply in a help channel, with no substance
+  // bar — so a replayed history handed help credit to every "thanks!", which is
+  // precisely the behaviour the fake-helpful gate exists to deny.
+  //
+  // Flooding is deliberately not throttled here: the per-channel counter is a
+  // trailing-24h measure of *live* posting, and a 90-day replay has no
+  // meaningful "today" to measure against.
+  const { quality, type } = scoreMessage({
+    content: message.content,
+    channelType,
+    channelWeight,
+    features,
+    isDuplicate,
+    priorTodayInChannel: 0,
+    serverMemberId: serverMember.id,
+    postedAt: message.createdAt,
+  });
 
   await recordContribution(db, {
     serverMemberId: serverMember.id,
@@ -172,9 +206,13 @@ async function scoreHistoricalMessage(message: Message): Promise<boolean> {
     content: message.content,
     features,
     qualityScore: quality,
-    type: channelType === 'help' && isThread ? 'help_answer' : 'message',
+    type,
+    scoredAt: message.createdAt,
   });
-  await touchActivity(db, serverMember.id);
+  // Note: `last_active` is deliberately not touched per message here. Messages
+  // arrive newest-first per channel but in arbitrary order across channels, so
+  // it is reconciled in one pass at the end of the run — see
+  // `syncLastActiveFromContributions`.
   queueRecompute(serverMember.id);
   return true;
 }

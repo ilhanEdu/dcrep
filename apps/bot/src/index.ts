@@ -11,6 +11,7 @@ import { env } from './config.js';
 import { onReady } from './events/ready.js';
 import { onMessageCreate } from './events/messageCreate.js';
 import { onMessageDelete } from './events/messageDelete.js';
+import { onMessageDeleteBulk } from './events/messageDeleteBulk.js';
 import { onMessageUpdate } from './events/messageUpdate.js';
 import { onMessageReactionAdd } from './events/messageReactionAdd.js';
 import { onMessageReactionRemove } from './events/messageReactionRemove.js';
@@ -21,6 +22,7 @@ import { onGuildCreate } from './events/guildCreate.js';
 import { onGuildBanAdd } from './events/guildBan.js';
 import { onInteractionCreate } from './events/interactionCreate.js';
 import { initScoreService, drainScoreQueue } from './services/score-service.js';
+import { drainJudgeQueue } from './services/ai-judge-service.js';
 import { startScheduler, stopScheduler } from './workers/scheduler.js';
 
 export const client = new Client({
@@ -39,6 +41,7 @@ export const client = new Client({
 client.once(Events.ClientReady, onReady);
 client.on(Events.MessageCreate, onMessageCreate);
 client.on(Events.MessageDelete, onMessageDelete);
+client.on(Events.MessageBulkDelete, onMessageDeleteBulk);
 client.on(Events.MessageUpdate, onMessageUpdate);
 client.on(Events.MessageReactionAdd, onMessageReactionAdd);
 client.on(Events.MessageReactionRemove, onMessageReactionRemove);
@@ -66,10 +69,32 @@ async function main() {
   startScheduler(client);
 }
 
+/**
+ * Container hosts send SIGTERM and then SIGKILL a fixed time later, so a drain
+ * that outlives that budget is not a graceful shutdown — it is the same hard
+ * kill with the exit code hidden. Bound the wait and exit deliberately.
+ */
+const DRAIN_TIMEOUT_MS = Number(process.env.SHUTDOWN_DRAIN_TIMEOUT_MS) || 15_000;
+
+let shuttingDown = false;
+
 async function shutdown(signal: string) {
+  // A second SIGTERM (or an uncaught exception during the drain) must not start
+  // a second drain and race the first one to process.exit.
+  if (shuttingDown) return;
+  shuttingDown = true;
+
   console.log(`[bot] ${signal} received — draining…`);
   stopScheduler();
-  await drainScoreQueue();
+
+  const drained = await Promise.race([
+    Promise.allSettled([drainScoreQueue(), drainJudgeQueue()]).then(() => true),
+    new Promise<false>((resolve) => setTimeout(() => resolve(false), DRAIN_TIMEOUT_MS)),
+  ]);
+  if (!drained) {
+    console.warn(`[bot] drain exceeded ${DRAIN_TIMEOUT_MS}ms — exiting with work still queued`);
+  }
+
   await client.destroy();
   process.exit(0);
 }

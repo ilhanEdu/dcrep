@@ -561,21 +561,27 @@ export async function upsertSubscription(db: Database, input: UpsertSubscription
   if (input.stripeSubscriptionId !== undefined) set.stripeSubscriptionId = input.stripeSubscriptionId;
   if (input.currentPeriodEnd !== undefined) set.currentPeriodEnd = input.currentPeriodEnd;
 
-  await db
-    .insert(subscriptions)
-    .values({
-      serverId: input.serverId,
-      plan: input.plan,
-      status: input.status as never,
-      stripeCustomerId: input.stripeCustomerId ?? null,
-      stripeSubscriptionId: input.stripeSubscriptionId ?? null,
-      currentPeriodEnd: input.currentPeriodEnd ?? null,
-    })
-    .onConflictDoUpdate({
-      target: subscriptions.serverId,
-      set,
-    });
-  await db.update(servers).set({ plan: input.plan }).where(eq(servers.id, input.serverId));
+  // Both writes or neither. `subscriptions.plan` is what `getEffectivePlan`
+  // reads and `servers.plan` is what the dashboard shows, so a failure between
+  // them leaves a server whose entitlement and displayed plan disagree — with
+  // nothing to reconcile them back.
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(subscriptions)
+      .values({
+        serverId: input.serverId,
+        plan: input.plan,
+        status: input.status as never,
+        stripeCustomerId: input.stripeCustomerId ?? null,
+        stripeSubscriptionId: input.stripeSubscriptionId ?? null,
+        currentPeriodEnd: input.currentPeriodEnd ?? null,
+      })
+      .onConflictDoUpdate({
+        target: subscriptions.serverId,
+        set,
+      });
+    await tx.update(servers).set({ plan: input.plan }).where(eq(servers.id, input.serverId));
+  });
 }
 
 /**

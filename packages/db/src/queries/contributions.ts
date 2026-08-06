@@ -2,7 +2,7 @@
  * Contribution persistence + voiding (messageCreate / messageDelete / update).
  */
 
-import { and, eq, gte } from 'drizzle-orm';
+import { and, eq, gte, inArray } from 'drizzle-orm';
 import type { ContributionFeatures, ContributionType, ChannelType } from '@dcrep/shared';
 import type { Database } from '../client';
 import { contributions } from '../schema/index';
@@ -19,6 +19,14 @@ export interface RecordContributionInput {
   features: ContributionFeatures;
   qualityScore: number;
   type?: ContributionType;
+  /**
+   * When the contribution actually happened. Defaults to now, which is right
+   * for live events and wrong for a history replay: scoring windows, decay and
+   * the consistency streak all key off this column, so stamping a 90-day
+   * backfill with "now" both inflated the window and collapsed every replayed
+   * day into a single active day.
+   */
+  scoredAt?: Date;
 }
 
 /**
@@ -45,6 +53,7 @@ export async function recordContribution(
       features: input.features,
       qualityScore: input.qualityScore,
       type: input.type ?? 'message',
+      ...(input.scoredAt ? { scoredAt: input.scoredAt } : {}),
     })
     .onConflictDoNothing({ target: contributions.messageDiscordId })
     .returning();
@@ -71,6 +80,26 @@ export async function voidContributionsByMessage(
   return [...new Set(rows.map((r) => r.serverMemberId))];
 }
 
+/**
+ * Void every contribution for a batch of message ids in one statement.
+ *
+ * Discord delivers a moderator purge as a single `messageDeleteBulk` event, not
+ * as N `messageDelete` events — voiding one id at a time would be N round-trips
+ * for what is one logical action.
+ */
+export async function voidContributionsByMessages(
+  db: Database,
+  messageDiscordIds: string[],
+): Promise<string[]> {
+  if (messageDiscordIds.length === 0) return [];
+  const rows = await db
+    .update(contributions)
+    .set({ voided: true })
+    .where(inArray(contributions.messageDiscordId, messageDiscordIds))
+    .returning({ serverMemberId: contributions.serverMemberId });
+  return [...new Set(rows.map((r) => r.serverMemberId))];
+}
+
 export async function getContributionByMessage(
   db: Database,
   messageDiscordId: string,
@@ -91,10 +120,22 @@ export async function rescoreContribution(
   features: ContributionFeatures,
   contentHash: string,
   content?: string,
+  /**
+   * Recomputed contribution type. An edit can move a reply across the
+   * fake-helpful substance bar in either direction, so leaving the original
+   * `help_answer` in place would keep crediting a reply that no longer earns it.
+   */
+  type?: ContributionType,
 ): Promise<void> {
   await db
     .update(contributions)
-    .set({ qualityScore, features, contentHash, content: content ?? null })
+    .set({
+      qualityScore,
+      features,
+      contentHash,
+      content: content ?? null,
+      ...(type ? { type } : {}),
+    })
     .where(eq(contributions.messageDiscordId, messageDiscordId));
 }
 

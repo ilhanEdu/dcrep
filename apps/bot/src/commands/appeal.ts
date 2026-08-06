@@ -34,6 +34,21 @@ export const appealCommand: Command = {
       return;
     }
 
+    // One open appeal per penalty. `/modflag` guards its queue against repeat
+    // reports; this one did not, so a member could re-run the command and fill
+    // the moderation queue with identical appeals for the same penalty.
+    const [open] = await db
+      .select({ id: appeals.id })
+      .from(appeals)
+      .where(and(eq(appeals.penaltyId, penalty.id), eq(appeals.status, 'open')))
+      .limit(1);
+    if (open) {
+      await interaction.editReply({
+        content: `You already have an appeal pending for that **−${penalty.amount}** penalty. A moderator will review it.`,
+      });
+      return;
+    }
+
     await db.insert(appeals).values({
       penaltyId: penalty.id,
       serverMemberId: ctx.serverMember.id,

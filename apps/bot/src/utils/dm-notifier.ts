@@ -46,14 +46,29 @@ export async function notify(
   await sendDM(client, discordUserId, message);
 }
 
-/** Flush batched notifications as one summary DM (call from a daily worker). */
-export async function flushDailySummaries(client: Client): Promise<void> {
+/**
+ * Flush batched notifications as one summary DM (call from a daily worker).
+ *
+ * Also evicts finished days. `state` is keyed by user id and was only ever
+ * written to — a process that has DM'd a million members held a million
+ * entries forever, on a 512MB instance. An entry whose day has rolled over and
+ * whose pending list is empty carries no information.
+ */
+export async function flushDailySummaries(client: Client, now: Date = new Date()): Promise<void> {
+  const day = dayKey(now);
   for (const [userId, s] of state) {
-    if (s.pending.length === 0) continue;
-    const summary = ['**Your dcRep daily summary**', ...s.pending.map((m) => `• ${m}`)].join('\n');
-    await sendDM(client, userId, summary);
-    s.pending = [];
+    if (s.pending.length > 0) {
+      const summary = ['**Your dcRep daily summary**', ...s.pending.map((m) => `• ${m}`)].join('\n');
+      await sendDM(client, userId, summary);
+      s.pending = [];
+    }
+    if (s.day !== day) state.delete(userId);
   }
+}
+
+/** Tracked users, for the heartbeat log. */
+export function dmNotifierStateSize(): number {
+  return state.size;
 }
 
 async function sendDM(client: Client, userId: string, content: string): Promise<void> {

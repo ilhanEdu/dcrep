@@ -8,14 +8,13 @@ import { EmbedBuilder, type Client } from 'discord.js';
 import { ALERT_COLORS, PLAN_LIMITS, sendAdminAlert } from '@dcrep/shared';
 import {
   db,
-  expiredPaidServers,
+  downgradeExpiredPaidServers,
   findUnreconciledPayments,
   getSubscription,
   listBlockedServers,
   releaseExpiredPromoHolds,
   serverMemberCount,
   serversWithAnnouncement,
-  upsertSubscription,
 } from '@dcrep/db';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.xyz';
@@ -29,15 +28,10 @@ const PROMO_RELEASE_GRACE_MS = 48 * 60 * 60 * 1000;
 
 /** Downgrade expired paid plans back to free (crypto plans don't auto-renew). */
 export async function runExpiryDowngrade(): Promise<string> {
-  const ids = await expiredPaidServers(db);
-  for (const serverId of ids) {
-    await upsertSubscription(db, {
-      serverId,
-      plan: 'free',
-      status: 'canceled',
-      currentPeriodEnd: null,
-    });
-  }
+  // One conditional statement, not list-then-overwrite: a renewal landing
+  // mid-run must not have its paid period erased. See
+  // `downgradeExpiredPaidServers`.
+  const ids = await downgradeExpiredPaidServers(db);
 
   // Hand back redemption slots held by checkouts that were never completed.
   const released = await releaseExpiredPromoHolds(db, PROMO_RELEASE_GRACE_MS).catch((err) => {
