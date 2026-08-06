@@ -25,15 +25,20 @@ export default $config({
       removal: input?.stage === 'production' ? 'retain' : 'remove',
       home: 'aws',
       providers: {
-        // ap-south-1 puts the server function next to Supabase (Mumbai). Every
-        // SSR render issues database queries, so region mismatch here is added
-        // latency on essentially every uncached request — it dominates any
-        // saving from co-locating with anything else.
+        // Co-located with Supabase, which is in ap-northeast-1 (Tokyo).
+        //
+        // This previously said ap-south-1 "to sit next to Supabase (Mumbai)".
+        // Supabase is not in Mumbai — the project runs in ap-northeast-1 — so
+        // the function was ~6,700km from its database on the strength of a
+        // comment that was simply wrong. Every SSR render issues database
+        // queries, so a region mismatch here is added latency on essentially
+        // every uncached request. Verify against the DATABASE_URL host before
+        // changing this again: the hostname carries the region.
         //
         // CloudFront still requires its ACM certificate in us-east-1. SST
         // provisions that cert in us-east-1 on its own when `domain` is set,
         // so this stays a single-region config from here.
-        aws: { region: 'ap-south-1' },
+        aws: { region: 'ap-northeast-1' },
       },
     };
   },

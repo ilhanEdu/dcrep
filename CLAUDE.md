@@ -39,9 +39,15 @@
   infrastructure-as-code, which satisfies the IaC rule above; do not replace it
   with ad-hoc CLI provisioning. The Discord bot stays on Fly.io — it is an
   always-on Gateway websocket client and does not belong on Lambda.
-- **Regions.** Lambda runs in `ap-south-1` to sit next to Supabase. CloudFront
-  ACM certificates must be issued in `us-east-1` regardless. The AWS Agent
-  Toolkit service is only available in `us-east-1`.
+- **Regions.** Supabase runs in **`ap-northeast-1`** (Tokyo) — confirm from the
+  `DATABASE_URL` host, which carries the region, rather than from memory. Both
+  compute tiers sit next to it: the Lambda (`sst.config.ts`) and the Discord bot
+  (`fly.toml`, region `nrt`). This file previously claimed Supabase was in
+  Mumbai; it is not, and both tiers were deployed thousands of kilometres away
+  on the strength of that claim. The bot pays ~10 database round trips per
+  scored message, so the distance is a throughput ceiling, not a nicety.
+  CloudFront ACM certificates must still be issued in `us-east-1` regardless.
+  The AWS Agent Toolkit service is only available in `us-east-1`.
 - **Database connections.** `packages/db/src/client.ts` sizes its pool by
   runtime: Lambda gets `max: 1` because concurrency multiplies pools rather than
   sharing them. `DATABASE_URL` must point at Supabase's transaction pooler

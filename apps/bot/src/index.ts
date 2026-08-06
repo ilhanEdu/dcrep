@@ -23,6 +23,7 @@ import { onGuildBanAdd } from './events/guildBan.js';
 import { onInteractionCreate } from './events/interactionCreate.js';
 import { initScoreService, drainScoreQueue } from './services/score-service.js';
 import { drainJudgeQueue } from './services/ai-judge-service.js';
+import { createIngestLimiter } from './lib/ingest-limiter.js';
 import { startScheduler, stopScheduler } from './workers/scheduler.js';
 
 export const client = new Client({
@@ -38,12 +39,42 @@ export const client = new Client({
   partials: [Partials.Message, Partials.Reaction, Partials.Channel, Partials.User],
 });
 
+/**
+ * Backpressure for the two high-volume handlers.
+ *
+ * Everything else on this list is rare (a member joins, a thread is deleted) or
+ * user-initiated and already rate-limited by Discord. Messages and reactions are
+ * the ones that arrive at whatever rate the community produces them, and each
+ * costs a string of database round trips — so they are the pair that needs a
+ * ceiling. See `createIngestLimiter` for why the ceiling sheds rather than
+ * queues without bound.
+ */
+const INGEST_CONCURRENCY = Number(process.env.INGEST_MAX_CONCURRENT) || 50;
+const INGEST_QUEUE = Number(process.env.INGEST_MAX_QUEUED) || 500;
+
+export const ingest = createIngestLimiter({
+  maxConcurrent: INGEST_CONCURRENCY,
+  maxQueued: INGEST_QUEUE,
+  onError: (err) => console.error('[ingest] handler failed:', err),
+  onShed: (total) => {
+    // Loud, but not once per message — a shedding bot is already busy.
+    if (total === 1 || total % 100 === 0) {
+      console.error(
+        `[ingest] SHEDDING — over capacity (${INGEST_CONCURRENCY} in flight, ` +
+          `${INGEST_QUEUE} queued); ${total} event(s) dropped unscored so far`,
+      );
+    }
+  },
+});
+
 client.once(Events.ClientReady, onReady);
-client.on(Events.MessageCreate, onMessageCreate);
+client.on(Events.MessageCreate, (m) => void ingest.submit(() => onMessageCreate(m)));
 client.on(Events.MessageDelete, onMessageDelete);
 client.on(Events.MessageBulkDelete, onMessageDeleteBulk);
 client.on(Events.MessageUpdate, onMessageUpdate);
-client.on(Events.MessageReactionAdd, onMessageReactionAdd);
+client.on(Events.MessageReactionAdd, (r, u) =>
+  void ingest.submit(() => onMessageReactionAdd(r, u)),
+);
 client.on(Events.MessageReactionRemove, onMessageReactionRemove);
 client.on(Events.ThreadCreate, onThreadCreate);
 client.on(Events.ThreadDelete, onThreadDelete);
@@ -66,7 +97,7 @@ client.rest.on('rateLimited', (info) => {
 async function main() {
   initScoreService(client);
   await client.login(env.DISCORD_BOT_TOKEN);
-  startScheduler(client);
+  startScheduler(client, ingest);
 }
 
 /**
@@ -87,8 +118,14 @@ async function shutdown(signal: string) {
   console.log(`[bot] ${signal} received — draining…`);
   stopScheduler();
 
+  // Order matters: finish the handlers already accepted before draining the
+  // queues they feed, or the recompute queue drains and then those handlers
+  // enqueue more work into a queue nobody is going to drain again.
   const drained = await Promise.race([
-    Promise.allSettled([drainScoreQueue(), drainJudgeQueue()]).then(() => true),
+    ingest
+      .drain()
+      .then(() => Promise.allSettled([drainScoreQueue(), drainJudgeQueue()]))
+      .then(() => true),
     new Promise<false>((resolve) => setTimeout(() => resolve(false), DRAIN_TIMEOUT_MS)),
   ]);
   if (!drained) {

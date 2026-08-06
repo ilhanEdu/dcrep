@@ -57,6 +57,13 @@ let welcomeTimer: NodeJS.Timeout | null = null;
 let heartbeatTimer: NodeJS.Timeout | null = null;
 let checking = false;
 
+/**
+ * Injected rather than imported: `index.ts` owns the limiter and already
+ * imports this module, so importing it back would be a cycle.
+ */
+let ingestLimiter: { stats(): { inFlight: number; queued: number; shed: number } } | null = null;
+let lastShedSeen = 0;
+
 /** Run every due job, then persist the attempt time (so a failing job retries
  * next interval, not every 15 minutes, and can't tight-loop). */
 async function checkDueJobs(client: Client): Promise<void> {
@@ -99,7 +106,11 @@ async function safe(label: string, fn: () => Promise<unknown>): Promise<void> {
   }
 }
 
-export function startScheduler(client: Client): void {
+export function startScheduler(
+  client: Client,
+  limiter?: { stats(): { inFlight: number; queued: number; shed: number } },
+): void {
+  ingestLimiter = limiter ?? null;
   // Catch up on anything missed while the process was down, shortly after boot.
   setTimeout(() => {
     void checkDueJobs(client);
@@ -144,13 +155,37 @@ async function heartbeat(client: Client): Promise<void> {
     log.error('heartbeat could not reach the database', { err });
   }
 
+  const ingestStats = ingestLimiter?.stats();
+
   log.info('heartbeat', {
     guilds: client.guilds.cache.size,
     recomputeQueueDepth: depth,
     aiJudgeQueueDepth: aiJudgeEnabled() ? aiJudgeQueueDepth() : undefined,
+    ingestInFlight: ingestStats?.inFlight,
+    ingestQueued: ingestStats?.queued,
+    ingestShed: ingestStats?.shed,
     dbOk,
     wsPing: client.ws.ping,
   });
+
+  // Shedding means messages are going unscored right now. It is survivable by
+  // design, but it is never normal, and it is invisible from outside the
+  // process — nobody files a bug for a score that was silently never awarded.
+  if (ingestStats && ingestStats.shed > lastShedSeen) {
+    const delta = ingestStats.shed - lastShedSeen;
+    lastShedSeen = ingestStats.shed;
+    if (shouldAlert('ingest-shed')) {
+      await sendAdminAlert({
+        title: '⚠️ Ingest over capacity — messages going unscored',
+        description:
+          `${delta.toLocaleString()} event(s) shed since the last heartbeat ` +
+          `(${ingestStats.shed.toLocaleString()} total). The bot is receiving events ` +
+          'faster than the database can absorb them. Check database latency first — ' +
+          'the bot should be in the same region as Postgres.',
+        color: ALERT_COLORS.danger,
+      });
+    }
+  }
 
   if (!dbOk && shouldAlert('db-unreachable')) {
     await sendAdminAlert({

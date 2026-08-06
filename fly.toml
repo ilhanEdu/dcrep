@@ -1,7 +1,18 @@
 # Fly.io config for the dcRep Discord bot (always-on worker, no public ports).
 # Deploy:  fly launch --no-deploy   then   fly secrets set ...   then   fly deploy
 app = "dcrep-bot"
-primary_region = "iad"
+
+# Next to Supabase, which runs in AWS ap-northeast-1 (Tokyo).
+#
+# This was `iad`. Scoring one message costs roughly ten database round trips,
+# several of them strictly sequential, so the bot's distance from Postgres is
+# its throughput ceiling rather than a detail: measured from Virginia the round
+# trip was ~178ms, which caps the whole platform near 5-6 messages/second. From
+# Tokyo the same work costs single-digit milliseconds.
+#
+# The bot holds an outbound Gateway websocket and serves no traffic itself, so
+# there is no user-facing reason to sit in the US — only the database matters.
+primary_region = "nrt"
 
 [build]
   dockerfile = "Dockerfile"
@@ -10,6 +21,11 @@ primary_region = "iad"
 [processes]
   app = "npm --workspace @dcrep/bot run start"
 
+# A busy guild keeps hundreds of scored messages in flight, each holding message
+# text while it waits on the database, alongside discord.js's own guild/member
+# caches. 512MB on a shared vCPU left no headroom for a traffic spike, and the
+# failure mode was the process being OOM-killed mid-write rather than slowing
+# down. Revisit with real numbers once the load test has run.
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "512mb"
+  size = "shared-cpu-2x"
+  memory = "2048mb"
