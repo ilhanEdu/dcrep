@@ -13,6 +13,9 @@ out/
 # turbo
 .turbo/
 
+# sst (generated platform types + local stage state)
+.sst/
+
 # test / coverage
 coverage/
 
@@ -37,6 +40,12 @@ yarn-error.log*
 drizzle/.migrations.lock
 .vercel
 .env*
+
+# agent tooling — worktrees carry a full node_modules each (this one reached
+# 571MB), and local settings are per-developer.
+.claude/worktrees/
+.claude/settings.local.json
+.playwright-mcp/
 
 # internal spec / planning docs (not for sharing)
 dcRep_source_of_truth.pdf
