@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>dcRep — Brand Logo Kit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d0d10;
+      --surface:  #111118;
+      --card:     #16161f;
+      --border:   #22222e;
+      --text:     #e8e8f0;
+      --muted:    #6b6b80;
+      --blue:     #5865F2;
+      --blue-lt:  #7289DA;
+      --green:    #57F287;
+      --dark-bg:  #1e2124;
+      --grey-md:  #313338;
+      --grey-lt:  #b9bbbe;
+      --white:    #ffffff;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 48px 32px 80px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 64px;
+    }
+    header h1 {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    header p {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--white);
+    }
+    header p span { color: var(--blue); }
+    header small {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    section {
+      max-width: 1100px;
+      margin: 0 auto 64px;
+    }
+    section h2 {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 32px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 20px;
+    }
+    .grid-2 { grid-template-columns: repeat(2, 1fr); }
+    .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    .grid-4 { grid-template-columns: repeat(4, 1fr); }
+
+    .logo-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 36px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      transition: border-color 0.2s;
+    }
+    .logo-card:hover { border-color: var(--blue); }
+    .logo-card.on-light { background: #f4f4f6; border-color: #dddde8; }
+    .logo-card.on-white { background: #ffffff; border-color: #e0e0ea; }
+
+    .logo-display {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      width: 100%;
+      min-height: 100px;
+    }
+
+    .card-meta {
+      text-align: center;
+      width: 100%;
+    }
+    .card-meta strong {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--white);
+      margin-bottom: 4px;
+    }
+    .card-meta span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Rounded square app icon frames */
+    .icon-frame {
+      border-radius: 22%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .icon-frame.blue-bg  { background: var(--blue); }
+    .icon-frame.dark-bg  { background: var(--dark-bg); }
+    .icon-frame.mono-bg  { background: #1e1c17; }
+    .icon-frame.white-bg { background: #f0ede6; }
+
+    /* Circle frames */
+    .circle-frame {
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .circle-frame.navy { background: #1a1d3a; }
+    .circle-frame.dark { background: #1a1a2e; }
+
+    /* ── COLOR PALETTE ── */
+    .palette {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .swatch {
+      flex: 1;
+      min-width: 100px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .swatch-color {
+      height: 64px;
+    }
+    .swatch-info {
+      padding: 10px 12px;
+      background: var(--card);
+    }
+    .swatch-info strong {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--white);
+      margin-bottom: 2px;
+    }
+    .swatch-info span {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: 'Courier New', monospace;
+    }
+
+    /* usage note */
+    .usage {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 24px;
+    }
+    .usage-item {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+    }
+    .usage-item b { color: var(--text); }
+
+    @media (max-width: 700px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 480px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Brand Asset Kit</h1>
+  <p>dc<span>Rep</span> — SVG Logo System</p>
+  <small>All logos are SVG — scalable, copy-paste ready, zero quality loss at any size.</small>
+</header>
+
+<!-- ───────────────────────────────────────── -->
+<!-- SVG DEFS — the shutter mark shape         -->
+<!-- ───────────────────────────────────────── -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- The hexagonal shutter / aperture mark built from 6 rounded trapezoid blades -->
+    <symbol id="shutter-mark" viewBox="0 0 100 100">
+      <!-- 6 blades arranged in a hexagonal aperture pattern, each rotated 60deg -->
+      <!-- Each blade: a rounded rect that represents one shutter segment -->
+      <g transform="translate(50,50)">
+        <!-- Blade 1 — top right -->
+        <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z"
+              rx="3" fill="currentColor" transform="rotate(0)"/>
+        <!-- Blade 2 — right -->
+        <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z"
+              fill="currentColor" transform="rotate(60)"/>
+        <!-- Blade 3 — bottom right -->
+        <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z"
+              fill="currentColor" transform="rotate(120)"/>
+        <!-- Blade 4 — bottom left -->
+        <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z"
+              fill="currentColor" transform="rotate(180)"/>
+        <!-- Blade 5 — left -->
+        <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z"
+              fill="currentColor" transform="rotate(240)"/>
+        <!-- Blade 6 — top left -->
+        <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z"
+              fill="currentColor" transform="rotate(300)"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ───────────────────────────────────────── -->
+<!-- SECTION 1 — PRIMARY WORDMARK             -->
+<!-- ───────────────────────────────────────── -->
+<section>
+  <h2>Primary Wordmark</h2>
+  <div class="grid grid-2">
+
+    <!-- Full wordmark on dark -->
+    <div class="logo-card" style="padding: 48px 32px 28px;">
+      <div class="logo-display">
+        <svg viewBox="0 0 480 120" width="420" xmlns="http://www.w3.org/2000/svg">
+          <!-- Shutter mark -->
+          <g transform="translate(10,10) scale(1)">
+            <g transform="translate(50,50)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(300)"/>
+            </g>
+          </g>
+          <!-- dc — white -->
+          <text x="126" y="78" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="72" fill="#ffffff" letter-spacing="-2">dc</text>
+          <!-- Rep — blue -->
+          <text x="252" y="78" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="72" fill="#5865F2" letter-spacing="-2">Rep</text>
+          <!-- tagline -->
+          <text x="128" y="104" font-family="Inter,system-ui,sans-serif" font-weight="500" font-size="13" fill="#6b6b80" letter-spacing="0.2em">REPUTATION, EARNED.</text>
+        </svg>
+      </div>
+      <div class="card-meta">
+        <strong>Primary — Dark Background</strong>
+        <span>Default usage · dark surfaces · web headers</span>
+      </div>
+    </div>
+
+    <!-- Full wordmark on light -->
+    <div class="logo-card on-light" style="padding: 48px 32px 28px;">
+      <div class="logo-display">
+        <svg viewBox="0 0 480 120" width="420" xmlns="http://www.w3.org/2000/svg">
+          <g transform="translate(10,10)">
+            <g transform="translate(50,50)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(300)"/>
+            </g>
+          </g>
+          <text x="126" y="78" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="72" fill="#111118" letter-spacing="-2">dc</text>
+          <text x="252" y="78" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="72" fill="#5865F2" letter-spacing="-2">Rep</text>
+          <text x="128" y="104" font-family="Inter,system-ui,sans-serif" font-weight="500" font-size="13" fill="#888899" letter-spacing="0.2em">REPUTATION, EARNED.</text>
+        </svg>
+      </div>
+      <div class="card-meta" style="background:none;">
+        <strong style="color:#111118;">Primary — Light Background</strong>
+        <span style="color:#888899;">Light surfaces · print · light mode UI</span>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ───────────────────────────────────────── -->
+<!-- SECTION 2 — ICON MARK ONLY               -->
+<!-- ───────────────────────────────────────── -->
+<section>
+  <h2>Icon Mark — App Icons</h2>
+  <div class="grid grid-4">
+
+    <!-- App Icon — Blue bg -->
+    <div class="logo-card">
+      <div class="logo-display">
+        <div class="icon-frame blue-bg" style="width:120px;height:120px;">
+          <svg viewBox="0 0 100 100" width="72" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(50,50)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(300)"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="card-meta">
+        <strong>App Icon</strong>
+        <span>Blue bg · App Store · Play Store</span>
+      </div>
+    </div>
+
+    <!-- Dark Mode Icon -->
+    <div class="logo-card">
+      <div class="logo-display">
+        <div class="icon-frame dark-bg" style="width:120px;height:120px;">
+          <svg viewBox="0 0 100 100" width="72" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(50,50)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(300)"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="card-meta">
+        <strong>Dark Mode Icon</strong>
+        <span>Dark bg · Discord · Slack · Notion</span>
+      </div>
+    </div>
+
+    <!-- Monochrome — dark -->
+    <div class="logo-card">
+      <div class="logo-display">
+        <div class="icon-frame mono-bg" style="width:120px;height:120px;">
+          <svg viewBox="0 0 100 100" width="72" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(50,50)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#fff" transform="rotate(300)"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="card-meta">
+        <strong>Monochrome</strong>
+        <span>White on dark · single-color contexts</span>
+      </div>
+    </div>
+
+    <!-- Monochrome Invert -->
+    <div class="logo-card on-white">
+      <div class="logo-display">
+        <div class="icon-frame white-bg" style="width:120px;height:120px;">
+          <svg viewBox="0 0 100 100" width="72" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(50,50)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#111118" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#111118" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#111118" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#111118" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#111118" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#111118" transform="rotate(300)"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="card-meta" style="background:none;">
+        <strong style="color:#111118;">Monochrome Invert</strong>
+        <span style="color:#888899;">Black on light · print · white bg</span>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ───────────────────────────────────────── -->
+<!-- SECTION 3 — PLATFORM VARIANTS            -->
+<!-- ───────────────────────────────────────── -->
+<section>
+  <h2>Platform Variants</h2>
+  <div class="grid grid-4">
+
+    <!-- Discord Server Icon -->
+    <div class="logo-card">
+      <div class="logo-display" style="flex-direction:column;gap:12px;">
+        <div class="circle-frame navy" style="width:100px;height:100px;">
+          <svg viewBox="0 0 100 100" width="60" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(50,50)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(300)"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div class="card-meta">
+        <strong>Discord Server Icon</strong>
+        <span>512×512 · Circle crop · Navy bg</span>
+      </div>
+    </div>
+
+    <!-- Discord UI in server list (mini) -->
+    <div class="logo-card">
+      <div class="logo-display" style="flex-direction:column;gap:8px;align-items:flex-start;padding:0 12px;">
+        <!-- mock server list row -->
+        <div style="display:flex;align-items:center;gap:10px;background:#1e2124;border-radius:8px;padding:8px 12px;width:100%;">
+          <div style="font-size:18px;font-weight:800;color:#5865f2;background:#313338;border-radius:8px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;">
+            <svg viewBox="0 0 100 100" width="22" xmlns="http://www.w3.org/2000/svg">
+              <g transform="translate(50,50)">
+                <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(0)"/>
+                <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(60)"/>
+                <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(120)"/>
+                <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(180)"/>
+                <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(240)"/>
+                <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(300)"/>
+              </g>
+            </svg>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:600;color:#fff;">dcRep</div>
+            <div style="font-size:11px;color:#72767d;">Reputation Bot</div>
+          </div>
+        </div>
+        <!-- second row as bot card -->
+        <div style="display:flex;align-items:center;gap:10px;background:#1e2124;border-radius:8px;padding:8px 12px;width:100%;opacity:0.5;">
+          <div style="width:36px;height:36px;border-radius:8px;background:#313338;"></div>
+          <div style="flex:1;">
+            <div style="height:8px;background:#313338;border-radius:4px;width:60%;margin-bottom:6px;"></div>
+            <div style="height:6px;background:#313338;border-radius:3px;width:40%;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card-meta">
+        <strong>Discord UI (Server List)</strong>
+        <span>Bot card appearance · in-app</span>
+      </div>
+    </div>
+
+    <!-- Favicon / Browser Tab -->
+    <div class="logo-card">
+      <div class="logo-display" style="flex-direction:column;gap:10px;align-items:flex-start;">
+        <div style="background:#2d2d2d;border-radius:8px 8px 0 0;padding:6px 12px;display:flex;align-items:center;gap:8px;width:100%;max-width:240px;">
+          <svg viewBox="0 0 100 100" width="14" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(50,50)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(300)"/>
+            </g>
+          </svg>
+          <span style="font-size:11px;color:#ccc;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">dcRep – Reputation, Earned.</span>
+          <span style="font-size:10px;color:#666;">×</span>
+        </div>
+        <div style="background:#1a1a1a;border-radius:0 0 6px 6px;padding:8px 12px;width:100%;max-width:240px;">
+          <div style="font-size:11px;color:#888;font-family:'Courier New',monospace;">dcrep.xyz</div>
+        </div>
+      </div>
+      <div class="card-meta">
+        <strong>Favicon / Browser Tab</strong>
+        <span>32×32 · 16×16 · .ico · .png</span>
+      </div>
+    </div>
+
+    <!-- Social Profile -->
+    <div class="logo-card">
+      <div class="logo-display" style="flex-direction:column;gap:10px;">
+        <div class="circle-frame dark" style="width:96px;height:96px;">
+          <svg viewBox="0 0 100 100" width="56" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(50,50)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(300)"/>
+            </g>
+          </svg>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start;width:96px;">
+          <div style="height:8px;background:#22222e;border-radius:4px;width:100%;"></div>
+          <div style="height:6px;background:#1a1a26;border-radius:3px;width:70%;"></div>
+        </div>
+      </div>
+      <div class="card-meta">
+        <strong>Social Profile</strong>
+        <span>X · LinkedIn · GitHub · 400×400</span>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ───────────────────────────────────────── -->
+<!-- SECTION 4 — WORDMARK NO TAGLINE          -->
+<!-- ───────────────────────────────────────── -->
+<section>
+  <h2>Wordmark Variants — No Tagline</h2>
+  <div class="grid grid-3">
+
+    <!-- Compact horizontal -->
+    <div class="logo-card">
+      <div class="logo-display">
+        <svg viewBox="0 0 320 80" width="280" xmlns="http://www.w3.org/2000/svg">
+          <g transform="translate(2,2) scale(0.85)">
+            <g transform="translate(44,38)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(300)"/>
+            </g>
+          </g>
+          <text x="95" y="55" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="52" fill="#ffffff" letter-spacing="-1">dc</text>
+          <text x="190" y="55" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="52" fill="#5865F2" letter-spacing="-1">Rep</text>
+        </svg>
+      </div>
+      <div class="card-meta">
+        <strong>Compact Horizontal</strong>
+        <span>Nav bars · email headers · dark surfaces</span>
+      </div>
+    </div>
+
+    <!-- Compact horizontal on light -->
+    <div class="logo-card on-light">
+      <div class="logo-display">
+        <svg viewBox="0 0 320 80" width="280" xmlns="http://www.w3.org/2000/svg">
+          <g transform="translate(2,2) scale(0.85)">
+            <g transform="translate(44,38)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(300)"/>
+            </g>
+          </g>
+          <text x="95" y="55" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="52" fill="#111118" letter-spacing="-1">dc</text>
+          <text x="190" y="55" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="52" fill="#5865F2" letter-spacing="-1">Rep</text>
+        </svg>
+      </div>
+      <div class="card-meta" style="background:none;">
+        <strong style="color:#111118;">Compact — Light</strong>
+        <span style="color:#888899;">Light nav bars · docs · white bg</span>
+      </div>
+    </div>
+
+    <!-- All blue -->
+    <div class="logo-card">
+      <div class="logo-display">
+        <svg viewBox="0 0 320 80" width="280" xmlns="http://www.w3.org/2000/svg">
+          <g transform="translate(2,2) scale(0.85)">
+            <g transform="translate(44,38)">
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(0)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(60)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(120)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(180)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(240)"/>
+              <path d="M 4,-38 L 22,-28 L 22,-8 L 4,-8 Q -2,-8 -2,-14 L -2,-32 Q -2,-38 4,-38 Z" fill="#5865F2" transform="rotate(300)"/>
+            </g>
+          </g>
+          <text x="95" y="55" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="52" fill="#5865F2" letter-spacing="-1">dc</text>
+          <text x="190" y="55" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="52" fill="#7289DA" letter-spacing="-1">Rep</text>
+        </svg>
+      </div>
+      <div class="card-meta">
+        <strong>All Blue (Single Color)</strong>
+        <span>Single-color print · embossing · stamps</span>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ───────────────────────────────────────── -->
+<!-- SECTION 5 — COLOR PALETTE                -->
+<!-- ───────────────────────────────────────── -->
+<section>
+  <h2>Discord Color Palette</h2>
+  <div class="palette">
+    <div class="swatch">
+      <div class="swatch-color" style="background:#5865F2;"></div>
+      <div class="swatch-info">
+        <strong>Blurple</strong>
+        <span>#5865F2</span>
+      </div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#7289DA;"></div>
+      <div class="swatch-info">
+        <strong>Blurple Light</strong>
+        <span>#7289DA</span>
+      </div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#57F287;"></div>
+      <div class="swatch-info">
+        <strong>Discord Green</strong>
+        <span>#57F287</span>
+      </div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#1E2124;"></div>
+      <div class="swatch-info">
+        <strong>Dark BG</strong>
+        <span>#1E2124</span>
+      </div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#313338;"></div>
+      <div class="swatch-info">
+        <strong>Surface</strong>
+        <span>#313338</span>
+      </div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#B9BBBE; border:1px solid #eee;"></div>
+      <div class="swatch-info">
+        <strong>Grey Light</strong>
+        <span>#B9BBBE</span>
+      </div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#FFFFFF;border:1px solid #eee;"></div>
+      <div class="swatch-info">
+        <strong>White</strong>
+        <span>#FFFFFF</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="usage">
+    <div class="usage-item"><b>#5865F2</b> — primary brand, CTAs, marks</div>
+    <div class="usage-item"><b>#7289DA</b> — secondary blue, hover states</div>
+    <div class="usage-item"><b>#57F287</b> — success, online status</div>
+    <div class="usage-item"><b>#1E2124</b> — card backgrounds, panels</div>
+    <div class="usage-item"><b>#313338</b> — secondary surfaces</div>
+    <div class="usage-item"><b>#B9BBBE</b> — body text on dark</div>
+    <div class="usage-item"><b>#FFFFFF</b> — headlines, icon on blue bg</div>
+  </div>
+</section>
+
+<!-- ───────────────────────────────────────── -->
+<!-- SECTION 6 — USAGE RULES                  -->
+<!-- ───────────────────────────────────────── -->
+<section>
+  <h2>Usage Rules</h2>
+  <div class="grid grid-2" style="gap:16px;">
+    <div style="background:var(--card);border:1px solid #2a3a2a;border-radius:12px;padding:24px;">
+      <div style="font-size:12px;font-weight:700;color:#3aa675;letter-spacing:0.1em;margin-bottom:14px;">✓ DO</div>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+        <li style="font-size:13px;color:var(--text);">Always write as <strong>dcRep</strong> — lowercase d, lowercase c, capital R, lowercase ep</li>
+        <li style="font-size:13px;color:var(--text);">Use the primary blue (#5865F2) as the mark color on all colored versions</li>
+        <li style="font-size:13px;color:var(--text);">Use the blue icon on a dark (#1E2124) or navy circle for Discord / social profiles</li>
+        <li style="font-size:13px;color:var(--text);">Maintain clear space equal to the height of the "d" on all sides</li>
+        <li style="font-size:13px;color:var(--text);">Use white icon on blue background for app icon and store listings</li>
+      </ul>
+    </div>
+    <div style="background:var(--card);border:1px solid #3a2a2a;border-radius:12px;padding:24px;">
+      <div style="font-size:12px;font-weight:700;color:#e05a5a;letter-spacing:0.1em;margin-bottom:14px;">✗ DON'T</div>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;">
+        <li style="font-size:13px;color:var(--text);">Never write: DCRep · DC Rep · Dcrep · dc rep · DCREP</li>
+        <li style="font-size:13px;color:var(--text);">Never stretch, skew, or distort the mark or wordmark</li>
+        <li style="font-size:13px;color:var(--text);">Never place the logo on a busy background without a clear container</li>
+        <li style="font-size:13px;color:var(--text);">Never use the mark in any color other than the approved palette</li>
+        <li style="font-size:13px;color:var(--text);">Never add drop shadows, gradients, or effects to the mark</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer style="text-align:center;padding:32px 0 0;border-top:1px solid var(--border);max-width:1100px;margin:0 auto;">
+  <p style="font-size:12px;color:var(--muted);">dcRep Brand Asset Kit · All SVGs are inline and copy-paste ready · Built for @ilhanEdu · <a href="https://dcrep.xyz" style="color:var(--blue);text-decoration:none;">dcrep.xyz</a></p>
+</footer>
+
+</body>
+</html>
