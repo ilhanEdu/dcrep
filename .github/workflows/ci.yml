@@ -71,6 +71,16 @@ jobs:
     name: secret scan
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
+    # On a pull request the action lists the PR's commits through the API before
+    # scanning anything. Without pull-requests:read that call 403s and the action
+    # exits on an unhandled HttpError — so the job went red having scanned
+    # nothing, and a red-for-months secret scan is one nobody reads. GitHub names
+    # the missing scope in the response itself: x-accepted-github-permissions.
+    permissions:
+      contents: read
+      pull-requests: read
+
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,3 +88,5 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Point at the config explicitly rather than relying on root discovery.
+          GITLEAKS_CONFIG: .gitleaks.toml
