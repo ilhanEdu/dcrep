@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./dcRep-logo.png" alt="dcRep" width="96" height="96" />
+<img src="./brand/dcRep-logo.png" alt="dcRep" width="96" height="96" />
 
 # dcRep
 
@@ -178,7 +178,7 @@ npm -w @dcrep/web run dev          # web app on http://localhost:3000
 | **Bot** | Fly.io | Always-on worker (`fly deploy`), ~$2–3/mo |
 | **Database** | Supabase | Managed Postgres |
 
-Full guide: **[DEPLOYMENT.md](DEPLOYMENT.md)**.
+Full guide: **[docs/deployment/DEPLOYMENT.md](docs/deployment/DEPLOYMENT.md)**.
 
 ---
 
