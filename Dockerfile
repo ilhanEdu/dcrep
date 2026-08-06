@@ -16,7 +16,10 @@ COPY packages/scoring/package.json packages/scoring/package.json
 COPY packages/anti-gaming/package.json packages/anti-gaming/package.json
 COPY packages/ai-judge/package.json packages/ai-judge/package.json
 COPY packages/db/package.json packages/db/package.json
-RUN npm install --omit=dev --workspaces --include-workspace-root
+# `npm ci` (not `install`) so the image is built from the committed lockfile —
+# `install` is free to resolve newer versions than were ever tested, which makes
+# a production image irreproducible and a rebuild a silent upgrade.
+RUN npm ci --omit=dev --workspaces --include-workspace-root
 
 # Copy source.
 COPY packages ./packages

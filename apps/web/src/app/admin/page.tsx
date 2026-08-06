@@ -49,7 +49,7 @@ export default async function AdminPage() {
           <div className="eyebrow">Activation funnel · last 30 days</div>
           <span style={{ fontSize: 12, color: 'var(--text-3)' }}>distinct servers per stage</span>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${FUNNEL_STAGES.length}, 1fr)`, gap: 8 }}>
+        <div className="grid-flow">
           {FUNNEL_STAGES.map((stage, idx) => {
             const row = funnelByEvent.get(stage.event);
             const count = row?.servers ?? 0;

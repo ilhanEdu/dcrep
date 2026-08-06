@@ -1,4 +1,5 @@
 export * from './resolve';
+export * from './scoring-config';
 export * from './contributions';
 export * from './reactions';
 export * from './recompute';
@@ -12,3 +13,5 @@ export * from './recompute-queue';
 export * from './ops';
 export * from './recognize';
 export * from './ai';
+export * from './analytics';
+export * from './health';

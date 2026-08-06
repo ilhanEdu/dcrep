@@ -33,9 +33,12 @@ export const leaderboardCommand: Command = {
       await interaction.editReply({ content: 'Use this in a server.' });
       return;
     }
-    const type = (interaction.options.getString('type') as LeaderboardType) ?? 'top';
-    const meta = TYPES.find((t) => t.value === type) ?? TYPES[0]!;
-    const rows = await getLeaderboard(db, ctx.server.id, type, 10);
+    // Query the validated value, not the raw option: `meta` already falls back
+    // to a known type, so passing the unchecked cast through to the query was
+    // the one path that could reach it with a value not in this list.
+    const raw = interaction.options.getString('type');
+    const meta = TYPES.find((t) => t.value === raw) ?? TYPES[0]!;
+    const rows = await getLeaderboard(db, ctx.server.id, meta.value, 10);
     await interaction.editReply({ embeds: [leaderboardEmbed(meta.title, rows)] });
   },
 };

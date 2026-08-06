@@ -4,9 +4,10 @@
  * `upsertSubscription` (which keeps servers.plan in sync) from ./web.
  */
 
-import { and, desc, eq, gt, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Plan } from '@dcrep/shared';
-import type { Database } from '../client';
+import type { Database, Executor } from '../client';
+import { extendSubscription } from './web';
 import {
   cryptoInvoices,
   members,
@@ -82,7 +83,7 @@ export async function txHashUsed(db: Database, txHash: string): Promise<boolean>
  * the same hash from settling a different invoice.
  */
 export async function markInvoicePaid(
-  db: Database,
+  db: Executor,
   id: string,
   txHash: string,
   payerAddress?: string | null,
@@ -93,6 +94,60 @@ export async function markInvoicePaid(
     .where(and(eq(cryptoInvoices.id, id), sql`${cryptoInvoices.status} != 'paid'`))
     .returning({ id: cryptoInvoices.id });
   return rows.length > 0;
+}
+
+export interface SettlementResult {
+  /** False when another concurrent verify already settled this invoice. */
+  settled: boolean;
+  currentPeriodEnd: Date | null;
+}
+
+/**
+ * Settle a verified payment: mark the invoice paid, extend the subscription,
+ * and record any promo redemption — **atomically**.
+ *
+ * These were previously three sequential statements. A failure after the first
+ * left the invoice marked paid and its tx hash consumed by the UNIQUE
+ * constraint, while the customer got no access and could never retry: the
+ * verify endpoint short-circuits on `status === 'paid'`. For a non-custodial
+ * flow that means real, unrecoverable stablecoin loss. One transaction makes
+ * the whole grant roll back with the settlement.
+ */
+export async function settleCryptoInvoice(
+  db: Database,
+  input: {
+    invoiceId: string;
+    serverId: string;
+    plan: Plan;
+    periodDays: number;
+    txHash: string;
+    payerAddress?: string | null;
+    promoCodeId?: string | null;
+    discordUserId: string;
+  },
+): Promise<SettlementResult> {
+  return db.transaction(async (tx) => {
+    const settled = await markInvoicePaid(tx, input.invoiceId, input.txHash, input.payerAddress);
+    if (!settled) return { settled: false, currentPeriodEnd: null };
+
+    const currentPeriodEnd = await extendSubscription(
+      tx,
+      input.serverId,
+      input.plan,
+      input.periodDays,
+    );
+
+    if (input.promoCodeId) {
+      await recordPromoRedemption(tx, {
+        promoId: input.promoCodeId,
+        serverId: input.serverId,
+        discordUserId: input.discordUserId,
+        invoiceId: input.invoiceId,
+      });
+    }
+
+    return { settled: true, currentPeriodEnd };
+  });
 }
 
 export async function deleteCryptoInvoice(db: Database, id: string): Promise<void> {
@@ -137,15 +192,160 @@ export async function countUserPromoRedemptions(
   return row?.n ?? 0;
 }
 
+/**
+ * Atomically claim one redemption slot on a promo code.
+ *
+ * The cap used to be checked at invoice *creation* and incremented at
+ * *settlement*, so a user could create N invoices under a one-use code before
+ * paying any of them and have every one honoured. The conditional UPDATE makes
+ * the increment itself the check: only as many callers succeed as there are
+ * slots, whatever the concurrency.
+ *
+ * Returns false when the code is exhausted or inactive.
+ */
+export async function claimPromoRedemption(db: Executor, promoId: string): Promise<boolean> {
+  const rows = await db
+    .update(promoCodes)
+    .set({ redemptionCount: sql`${promoCodes.redemptionCount} + 1` })
+    .where(
+      and(
+        eq(promoCodes.id, promoId),
+        eq(promoCodes.active, true),
+        sql`(${promoCodes.maxRedemptions} is null or ${promoCodes.redemptionCount} < ${promoCodes.maxRedemptions})`,
+      ),
+    )
+    .returning({ id: promoCodes.id });
+  return rows.length > 0;
+}
+
+/** Give a claimed redemption slot back when the surrounding work fails. */
+export async function releasePromoRedemption(db: Executor, promoId: string): Promise<void> {
+  await db
+    .update(promoCodes)
+    .set({ redemptionCount: sql`greatest(${promoCodes.redemptionCount} - 1, 0)` })
+    .where(eq(promoCodes.id, promoId));
+}
+
+/**
+ * Write the redemption audit row. Does NOT touch `redemptionCount` — the slot
+ * is claimed up front by `claimPromoRedemption`, at the moment the discounted
+ * price is locked into an invoice. Incrementing here as well would double-count
+ * every redemption.
+ */
 export async function recordPromoRedemption(
-  db: Database,
+  db: Executor,
   input: { promoId: string; serverId: string | null; discordUserId: string; invoiceId: string | null },
 ): Promise<void> {
   await db.insert(promoRedemptions).values(input);
-  await db
-    .update(promoCodes)
-    .set({ redemptionCount: sql`${promoCodes.redemptionCount} + 1` })
-    .where(eq(promoCodes.id, input.promoId));
+}
+
+export interface ReconciliationFinding {
+  invoiceId: string;
+  serverId: string;
+  plan: Plan;
+  periodDays: number;
+  amountUsdCents: number;
+  paidAt: Date | null;
+  reason: 'no_subscription' | 'period_too_short';
+}
+
+/**
+ * Find paid invoices whose access was never actually granted.
+ *
+ * Settlement is transactional now, so this should always come back empty — that
+ * is the point. It is the safety net that catches the class of bug where money
+ * arrives and entitlement doesn't: a partial write from before the transaction
+ * existed, a manual DB edit, or a future regression. Silence here is the signal
+ * that the payment path is honest.
+ *
+ * Read-only by design. Granting access automatically from a background job
+ * would paper over the underlying bug; an operator should see these and decide.
+ */
+export async function findUnreconciledPayments(
+  db: Database,
+  opts: { sinceMs?: number; limit?: number } = {},
+): Promise<ReconciliationFinding[]> {
+  const since = new Date(Date.now() - (opts.sinceMs ?? 30 * 24 * 60 * 60 * 1000));
+
+  const rows = await db
+    .select({
+      invoiceId: cryptoInvoices.id,
+      serverId: cryptoInvoices.serverId,
+      plan: cryptoInvoices.plan,
+      periodDays: cryptoInvoices.periodDays,
+      amountUsdCents: cryptoInvoices.amountUsdCents,
+      paidAt: cryptoInvoices.paidAt,
+      subPlan: subscriptions.plan,
+      subPeriodEnd: subscriptions.currentPeriodEnd,
+    })
+    .from(cryptoInvoices)
+    .leftJoin(subscriptions, eq(subscriptions.serverId, cryptoInvoices.serverId))
+    .where(and(eq(cryptoInvoices.status, 'paid'), gt(cryptoInvoices.paidAt, since)))
+    .orderBy(desc(cryptoInvoices.paidAt))
+    .limit(opts.limit ?? 500);
+
+  const findings: ReconciliationFinding[] = [];
+  for (const r of rows) {
+    const base = {
+      invoiceId: r.invoiceId,
+      serverId: r.serverId,
+      plan: r.plan,
+      periodDays: r.periodDays,
+      amountUsdCents: r.amountUsdCents,
+      paidAt: r.paidAt,
+    };
+
+    // Paid, but the server has no subscription row at all.
+    if (!r.subPeriodEnd) {
+      findings.push({ ...base, reason: 'no_subscription' });
+      continue;
+    }
+    // Paid, but the granted period ends before the purchased period could have.
+    // One day of slack absorbs clock skew and same-day stacking.
+    const paidAt = r.paidAt?.getTime() ?? 0;
+    const expectedEnd = paidAt + (r.periodDays - 1) * 24 * 60 * 60 * 1000;
+    if (paidAt > 0 && r.subPeriodEnd.getTime() < expectedEnd) {
+      findings.push({ ...base, reason: 'period_too_short' });
+    }
+  }
+  return findings;
+}
+
+/**
+ * Return promo slots held by invoices that expired without ever being paid.
+ * Without this, an abandoned checkout would burn a redemption permanently.
+ */
+export async function releaseExpiredPromoHolds(db: Database, graceMs = 0): Promise<number> {
+  const cutoff = new Date(Date.now() - graceMs);
+  const stale = await db
+    .select({ id: cryptoInvoices.id, promoCodeId: cryptoInvoices.promoCodeId })
+    .from(cryptoInvoices)
+    .where(
+      and(
+        eq(cryptoInvoices.status, 'pending'),
+        isNotNull(cryptoInvoices.promoCodeId),
+        sql`${cryptoInvoices.expiresAt} < ${cutoff}`,
+      ),
+    )
+    .limit(500);
+
+  let released = 0;
+  for (const row of stale) {
+    if (!row.promoCodeId) continue;
+    await db.transaction(async (tx) => {
+      // Re-check status inside the transaction so a payment landing right now
+      // isn't stripped of the discount it already paid for.
+      const marked = await tx
+        .update(cryptoInvoices)
+        .set({ status: 'expired' })
+        .where(and(eq(cryptoInvoices.id, row.id), eq(cryptoInvoices.status, 'pending')))
+        .returning({ id: cryptoInvoices.id });
+      if (marked.length === 0) return;
+      await releasePromoRedemption(tx, row.promoCodeId!);
+      released++;
+    });
+  }
+  return released;
 }
 
 export async function createPromoCode(db: Database, input: NewPromoCode): Promise<PromoCode> {
@@ -401,7 +601,15 @@ export async function getPlatformStats(db: Database): Promise<PlatformStats> {
   };
 }
 
-/** Servers whose paid plan has expired and should be downgraded to free. */
+/**
+ * Servers whose paid plan has expired — read-only, for reporting.
+ *
+ * Do NOT use this to drive a downgrade. Acting on this list means writing to
+ * rows that were checked earlier, and a customer who renews in that window has
+ * the period they just paid for overwritten. Use
+ * `downgradeExpiredPaidServers`, which re-checks the condition in the UPDATE
+ * itself.
+ */
 export async function expiredPaidServers(db: Database): Promise<string[]> {
   const rows = await db
     .select({ serverId: subscriptions.serverId })
@@ -415,4 +623,44 @@ export async function expiredPaidServers(db: Database): Promise<string[]> {
       ),
     );
   return rows.map((r) => r.serverId);
+}
+
+/**
+ * Downgrade every expired paid plan to free, atomically.
+ *
+ * The expiry job used to list expired servers and then write `plan='free',
+ * current_period_end=null` to each in a loop. That is a check-then-act race on
+ * the one thing that must never lose one: a customer who renews *after* the
+ * list is read but *before* their row is reached has their freshly-extended
+ * period overwritten with null — money taken, access revoked, and no record
+ * that it happened. The window is the whole duration of the loop, and it lands
+ * on precisely the population most likely to be paying right now: people whose
+ * plan just lapsed.
+ *
+ * Re-checking `current_period_end < now()` in the UPDATE's own WHERE clause
+ * closes it — a renewal that lands first simply excludes the row from the
+ * update. `servers.plan` is mirrored in the same transaction so the two can
+ * never disagree.
+ */
+export async function downgradeExpiredPaidServers(db: Database): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    const downgraded = await tx
+      .update(subscriptions)
+      .set({ plan: 'free', status: 'canceled' as never, currentPeriodEnd: null })
+      .where(
+        and(
+          sql`${subscriptions.plan} <> 'free'`,
+          eq(subscriptions.status, 'active'),
+          isNotNull(subscriptions.currentPeriodEnd),
+          sql`${subscriptions.currentPeriodEnd} < now()`,
+        ),
+      )
+      .returning({ serverId: subscriptions.serverId });
+
+    const ids = downgraded.map((r) => r.serverId);
+    if (ids.length > 0) {
+      await tx.update(servers).set({ plan: 'free' }).where(inArray(servers.id, ids));
+    }
+    return ids;
+  });
 }

@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to the same branch makes the in-flight run irrelevant.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: typecheck · test · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # Integration tests exercise real transaction, constraint, and upsert
+    # semantics — a mocked database would only test the mock.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dcrep
+          POSTGRES_PASSWORD: dcrep
+          POSTGRES_DB: dcrep_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      TEST_DATABASE_URL: postgres://dcrep:dcrep@localhost:5432/dcrep_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # Applies every migration to the throwaway database. This also means a
+      # migration that doesn't apply cleanly fails CI rather than production.
+      - name: Migrate test database
+        run: npm run db:migrate
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+
+      - name: Test
+        run: npm test
+
+      # Builds the Next.js app. No DATABASE_URL: the db client connects lazily
+      # precisely so a build never needs one — if that regresses, this fails.
+      - name: Build
+        run: npm run build
+        env:
+          NEXTAUTH_SECRET: build-only-placeholder-not-a-real-secret
+          NEXTAUTH_URL: http://localhost:3000
+
+  secrets:
+    name: secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # On a pull request the action lists the PR's commits through the API before
+    # scanning anything. Without pull-requests:read that call 403s and the action
+    # exits on an unhandled HttpError — so the job went red having scanned
+    # nothing, and a red-for-months secret scan is one nobody reads. GitHub names
+    # the missing scope in the response itself: x-accepted-github-permissions.
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Point at the config explicitly rather than relying on root discovery.
+          GITLEAKS_CONFIG: .gitleaks.toml

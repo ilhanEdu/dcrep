@@ -71,17 +71,39 @@ function memoryLimit(key: string, limit: number, windowMs: number): RateLimitRes
   return { ok: true, retryAfter: 0 };
 }
 
+export interface RateLimitOptions {
+  /**
+   * What to do when the Redis backend is unreachable.
+   *
+   * `'open'` (default) favours availability and suits ordinary endpoints.
+   * `'closed'` is required wherever exceeding the limit costs real money or
+   * grants entitlements — a limiter that silently disappears during an outage
+   * is exactly when an attacker wants it gone.
+   */
+  onBackendFailure?: 'open' | 'closed';
+}
+
 export async function rateLimit(
   key: string,
   limit: number,
   windowMs: number,
+  options: RateLimitOptions = {},
 ): Promise<RateLimitResult> {
   const cfg = upstashConfig();
   if (cfg) {
     try {
       return await redisLimit(cfg, key, limit, windowMs);
     } catch (err) {
-      console.error('[rate-limit] Upstash unavailable — failing open:', err);
+      const failClosed = options.onBackendFailure === 'closed';
+      console.error(
+        `[rate-limit] Upstash unavailable — failing ${failClosed ? 'closed' : 'open'}:`,
+        err,
+      );
+      // Fall back to the per-instance limiter rather than abandoning the limit
+      // entirely: weaker than Redis across instances, but far better than none.
+      sweep();
+      const local = memoryLimit(key, limit, windowMs);
+      if (!local.ok || failClosed) return local;
       return { ok: true, retryAfter: 0 };
     }
   }

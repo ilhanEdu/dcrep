@@ -8,7 +8,7 @@
  * those columns, so a flag's effect on the score is just the next recompute.
  */
 
-import { and, eq, gte, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, ne, sql } from 'drizzle-orm';
 import type { ChannelType, ContributionFeatures, FlagType, PenaltyType } from '@dcrep/shared';
 import type { Database } from '../client';
 import {
@@ -400,10 +400,24 @@ export interface AuthoredMessageRow {
 }
 
 /** A member's recent message texts within the window (for similarity checks). */
+/**
+ * Cap on how many prior messages the duplicate check compares against.
+ *
+ * The caller runs an O(n) cosine over this set on *every* message its author
+ * sends, so an unbounded 7-day window meant a prolific member paid a cost that
+ * grew with their own activity — the people the product most wants to keep are
+ * the ones it punished. Comparing against the most recent N is equivalent in
+ * practice: a copy-paste repeat lands near its source in time, and a member who
+ * has posted more than N distinct messages in a week is not the case this
+ * detector exists for.
+ */
+export const DUPLICATE_SCAN_LIMIT = 500;
+
 export async function recentAuthoredMessages(
   db: Database,
   serverMemberId: string,
   windowDays: number,
+  limit: number = DUPLICATE_SCAN_LIMIT,
 ): Promise<AuthoredMessageRow[]> {
   const since = new Date(Date.now() - windowDays * 86_400_000);
   const rows = await db
@@ -419,7 +433,9 @@ export async function recentAuthoredMessages(
         eq(contributions.voided, false),
         gte(contributions.scoredAt, since),
       ),
-    );
+    )
+    .orderBy(desc(contributions.scoredAt))
+    .limit(limit);
   return rows
     .filter((r): r is { id: string; content: string; at: Date } => r.content !== null)
     .map((r) => ({ id: r.id, content: r.content, at: r.at }));

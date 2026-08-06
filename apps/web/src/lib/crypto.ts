@@ -10,9 +10,44 @@
 import { PLAN_LIMITS } from '@dcrep/shared';
 import type { Plan } from '@dcrep/shared';
 
-/** Payout destination — env-configurable so the address never lives in source control. */
-export const PAYOUT_WALLET =
-  process.env.CRYPTO_PAYOUT_WALLET ?? '0xe3c7F5B82b2040630d67475a8668698c4523D0b5';
+/**
+ * Payout destination. Required — there is deliberately no fallback.
+ *
+ * This used to default to a hardcoded address committed to the repo, so a
+ * deployment that forgot the env var would silently invoice customers and
+ * direct their funds to whatever address happened to be in source control. For
+ * an irreversible on-chain transfer that is the worst possible default, so a
+ * missing/malformed value now fails the request loudly instead.
+ *
+ * Resolved lazily rather than at module load: `next build` imports this module
+ * while prerendering, and a build machine has no reason to hold the wallet.
+ */
+const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+
+export function payoutWallet(): string {
+  const raw = (process.env.CRYPTO_PAYOUT_WALLET ?? '').trim();
+  if (!raw) {
+    throw new Error(
+      'CRYPTO_PAYOUT_WALLET is not set — refusing to issue an invoice with no verified payout address.',
+    );
+  }
+  if (!EVM_ADDRESS_RE.test(raw)) {
+    throw new Error(
+      `CRYPTO_PAYOUT_WALLET is not a valid EVM address (${raw.slice(0, 10)}…) — refusing to issue an invoice.`,
+    );
+  }
+  return raw;
+}
+
+/** True when a payout address is configured — used to hide checkout entirely. */
+export function payoutWalletConfigured(): boolean {
+  try {
+    payoutWallet();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * How long after an invoice's expiry a payment can still be verified. Someone

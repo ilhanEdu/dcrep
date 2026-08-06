@@ -5,31 +5,76 @@
  */
 
 import { EmbedBuilder, type Client } from 'discord.js';
-import { PLAN_LIMITS } from '@dcrep/shared';
+import { ALERT_COLORS, PLAN_LIMITS, sendAdminAlert } from '@dcrep/shared';
 import {
   db,
-  expiredPaidServers,
+  downgradeExpiredPaidServers,
+  findUnreconciledPayments,
   getSubscription,
   listBlockedServers,
+  releaseExpiredPromoHolds,
   serverMemberCount,
   serversWithAnnouncement,
-  upsertSubscription,
 } from '@dcrep/db';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://dcrep.xyz';
 
+/**
+ * How long after an invoice expires its promo hold is released. Must exceed the
+ * verify grace window, or an admin who paid near the TTL could have the discount
+ * they already paid for reclaimed out from under them.
+ */
+const PROMO_RELEASE_GRACE_MS = 48 * 60 * 60 * 1000;
+
 /** Downgrade expired paid plans back to free (crypto plans don't auto-renew). */
 export async function runExpiryDowngrade(): Promise<string> {
-  const ids = await expiredPaidServers(db);
-  for (const serverId of ids) {
-    await upsertSubscription(db, {
-      serverId,
-      plan: 'free',
-      status: 'canceled',
-      currentPeriodEnd: null,
-    });
+  // One conditional statement, not list-then-overwrite: a renewal landing
+  // mid-run must not have its paid period erased. See
+  // `downgradeExpiredPaidServers`.
+  const ids = await downgradeExpiredPaidServers(db);
+
+  // Hand back redemption slots held by checkouts that were never completed.
+  const released = await releaseExpiredPromoHolds(db, PROMO_RELEASE_GRACE_MS).catch((err) => {
+    console.error('[billing] promo hold release failed:', err);
+    return 0;
+  });
+
+  return `downgraded ${ids.length} expired plan(s); released ${released} promo hold(s)`;
+}
+
+/**
+ * Payment reconciliation — verify every paid invoice actually granted access.
+ *
+ * Expected output is "0 discrepancies" forever. Anything else means money was
+ * taken without entitlement, which is the one failure mode a non-custodial
+ * crypto flow cannot undo on the customer's behalf, so it alerts loudly rather
+ * than self-healing.
+ */
+export async function runPaymentReconciliation(): Promise<string> {
+  const findings = await findUnreconciledPayments(db);
+  if (findings.length === 0) return 'payments reconciled: 0 discrepancies';
+
+  for (const f of findings) {
+    console.error(
+      `[billing] UNRECONCILED PAYMENT invoice=${f.invoiceId} server=${f.serverId} ` +
+        `plan=${f.plan} $${(f.amountUsdCents / 100).toFixed(2)} reason=${f.reason}`,
+    );
   }
-  return `downgraded ${ids.length} expired plan(s)`;
+
+  await sendAdminAlert({
+    title: '🚨 Unreconciled payments',
+    description:
+      `${findings.length} paid invoice(s) did not grant the access they paid for. ` +
+      'Each of these is a customer who sent funds and got nothing — grant manually and investigate.',
+    color: ALERT_COLORS.danger,
+    fields: findings.slice(0, 10).map((f) => ({
+      name: `${f.plan} · $${(f.amountUsdCents / 100).toFixed(2)}`,
+      value: `invoice \`${f.invoiceId.slice(0, 8)}\` · server \`${f.serverId.slice(0, 8)}\` · ${f.reason}`,
+      inline: false,
+    })),
+  });
+
+  return `payments reconciled: ${findings.length} DISCREPANCIES`;
 }
 
 /**

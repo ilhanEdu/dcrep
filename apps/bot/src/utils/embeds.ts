@@ -147,8 +147,12 @@ export function tierChangeEmbed(username: string, from: Tier, to: Tier, score: n
 
 // ── helpers ──────────────────────────────────────────────────
 function bar(value0to100: number): string {
-  const filled = Math.round((value0to100 / 100) * 12);
-  return `${'█'.repeat(filled)}${'░'.repeat(12 - filled)}  ${Math.round(value0to100)}/100`;
+  // Clamped, not trusted: `String.repeat` throws RangeError on a negative
+  // count, so an out-of-range input here would take down the whole command
+  // rather than draw a slightly wrong bar.
+  const clamped = Math.min(100, Math.max(0, value0to100 || 0));
+  const filled = Math.round((clamped / 100) * 12);
+  return `${'█'.repeat(filled)}${'░'.repeat(12 - filled)}  ${Math.round(clamped)}/100`;
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, ' ');
 const avatarUrl = (userId: string, hash: string) =>

@@ -1,4 +1,4 @@
-import { boolean, index, pgTable, real, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, index, pgTable, real, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { contributions } from './contributions';
 import { serverMembers } from './members';
 import { tierEnum, timestamps } from './_shared';
@@ -24,6 +24,13 @@ export const reactions = pgTable(
   (t) => ({
     byContribution: index('reaction_by_contribution').on(t.contributionId),
     byReactor: index('reaction_by_reactor').on(t.reactorServerMemberId),
+    // One reaction per (contribution, reactor, emoji) — Discord can redeliver
+    // reactionAdd, and a duplicate row inflates the target's Validation score.
+    uniqReaction: uniqueIndex('uniq_reaction_contribution_reactor_emoji').on(
+      t.contributionId,
+      t.reactorServerMemberId,
+      t.emoji,
+    ),
   }),
 );
 

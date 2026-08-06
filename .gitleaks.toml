@@ -1,0 +1,34 @@
+# Gitleaks configuration.
+#
+# The CI secret scan was failing on every pull request — including ones that
+# changed nothing — because the `generic-api-key` rule matches long hex strings,
+# and this repo necessarily contains ERC-20 contract addresses in source.
+#
+# A check that is always red is worse than no check: it trains everyone to
+# ignore the one time it matters. The allowlist below is therefore as narrow as
+# it can be — specific addresses, not the file, and certainly not the rule.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+[rules.allowlist]
+description = """
+Public ERC-20 token contract addresses. These are immutable, world-readable
+on-chain identifiers that every client must hardcode to send the right asset —
+publishing them is the point. They are secrets in no sense; they only match
+because they are 40 hex characters long.
+"""
+regexes = [
+  # USDC — Ethereum mainnet
+  '''0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48''',
+  # USDT — BNB Smart Chain
+  '''0x55d398326f99059fF775485246999027B3197955''',
+]
+
+[allowlist]
+description = "Lockfile integrity hashes are base64 digests, not credentials."
+paths = [
+  '''package-lock\.json$''',
+]

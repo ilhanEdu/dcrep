@@ -28,10 +28,24 @@ import { notify } from '../utils/dm-notifier.js';
 let client: Client | null = null;
 let queue: ScoreQueue | null = null;
 
+/**
+ * Concurrent recomputes. Each does ~8 sequential queries against a pool of 10
+ * connections, so this stays below the pool size — the bot still needs
+ * connections for event handlers while a backlog drains.
+ */
+const RECOMPUTE_CONCURRENCY = Number(process.env.RECOMPUTE_CONCURRENCY) || 6;
+
+/** Backlog rows claimed per replay pass (see replayRecomputeBacklog). */
+const BACKLOG_CHUNK = 200;
+
 export function initScoreService(c: Client): void {
   client = c;
   queue = createInMemoryScoreQueue(handleRecompute, {
     debounceMs: 1500,
+    // A member posting continuously must still be recomputed; without this the
+    // sliding debounce would push their timer out indefinitely.
+    maxWaitMs: 15_000,
+    maxConcurrent: RECOMPUTE_CONCURRENCY,
     onError: (err, id) => console.error(`[score] recompute failed for ${id}:`, err),
   });
 }
@@ -55,10 +69,22 @@ export function drainScoreQueue(): Promise<void> {
  */
 export async function replayRecomputeBacklog(): Promise<void> {
   try {
-    const ids = await claimRecomputeBacklog(db, 1000);
-    if (ids.length === 0) return;
-    console.log(`[score] replaying ${ids.length} queued recompute(s) from durable backlog`);
-    for (const id of ids) queue?.enqueue(id);
+    let total = 0;
+    // Claim and drain in chunks rather than pulling the whole backlog at once.
+    // Enqueuing thousands of ids together used to fire them all after a single
+    // debounce window, saturating the connection pool on every restart; each
+    // chunk now finishes before the next is claimed.
+    for (;;) {
+      const ids = await claimRecomputeBacklog(db, BACKLOG_CHUNK);
+      if (ids.length === 0) break;
+      total += ids.length;
+      for (const id of ids) queue?.enqueue(id);
+      await queue?.drain();
+      if (ids.length < BACKLOG_CHUNK) break;
+    }
+    if (total > 0) {
+      console.log(`[score] replayed ${total} queued recompute(s) from durable backlog`);
+    }
   } catch (err) {
     console.error('[score] backlog replay failed:', err);
   }

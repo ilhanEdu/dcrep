@@ -6,7 +6,7 @@
 
 import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 import type { Plan, Tier } from '@dcrep/shared';
-import type { Database } from '../client';
+import type { Database, Executor } from '../client';
 import {
   antiGamingFlags,
   auditLogs,
@@ -206,18 +206,28 @@ export async function getFlagCounts(
   return out;
 }
 
-/** Confirm or dismiss a flag; writes the reviewer + an audit-log entry. */
+/**
+ * Confirm or dismiss a flag; writes the reviewer + an audit-log entry.
+ *
+ * `serverId` scopes the UPDATE, not just the audit row: the caller is only
+ * authorized for one server, so a flag id belonging to a different server must
+ * not be writable. Returns false when nothing matched (wrong server, or the
+ * flag no longer exists), and writes no audit entry in that case.
+ */
 export async function resolveFlag(
   db: Database,
   flagId: string,
   status: 'confirmed' | 'dismissed',
   reviewerServerMemberId: string | null,
   serverId: string,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const updated = await db
     .update(antiGamingFlags)
     .set({ status, reviewedBy: reviewerServerMemberId, reviewedAt: new Date() })
-    .where(eq(antiGamingFlags.id, flagId));
+    .where(and(eq(antiGamingFlags.id, flagId), eq(antiGamingFlags.serverId, serverId)))
+    .returning({ id: antiGamingFlags.id });
+  if (updated.length === 0) return false;
+
   await db.insert(auditLogs).values({
     serverId,
     actorServerMemberId: reviewerServerMemberId,
@@ -225,6 +235,7 @@ export async function resolveFlag(
     targetId: flagId,
     details: {},
   });
+  return true;
 }
 
 // ─── Mod: member browser ───────────────────────────────────────
@@ -550,21 +561,27 @@ export async function upsertSubscription(db: Database, input: UpsertSubscription
   if (input.stripeSubscriptionId !== undefined) set.stripeSubscriptionId = input.stripeSubscriptionId;
   if (input.currentPeriodEnd !== undefined) set.currentPeriodEnd = input.currentPeriodEnd;
 
-  await db
-    .insert(subscriptions)
-    .values({
-      serverId: input.serverId,
-      plan: input.plan,
-      status: input.status as never,
-      stripeCustomerId: input.stripeCustomerId ?? null,
-      stripeSubscriptionId: input.stripeSubscriptionId ?? null,
-      currentPeriodEnd: input.currentPeriodEnd ?? null,
-    })
-    .onConflictDoUpdate({
-      target: subscriptions.serverId,
-      set,
-    });
-  await db.update(servers).set({ plan: input.plan }).where(eq(servers.id, input.serverId));
+  // Both writes or neither. `subscriptions.plan` is what `getEffectivePlan`
+  // reads and `servers.plan` is what the dashboard shows, so a failure between
+  // them leaves a server whose entitlement and displayed plan disagree — with
+  // nothing to reconcile them back.
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(subscriptions)
+      .values({
+        serverId: input.serverId,
+        plan: input.plan,
+        status: input.status as never,
+        stripeCustomerId: input.stripeCustomerId ?? null,
+        stripeSubscriptionId: input.stripeSubscriptionId ?? null,
+        currentPeriodEnd: input.currentPeriodEnd ?? null,
+      })
+      .onConflictDoUpdate({
+        target: subscriptions.serverId,
+        set,
+      });
+    await tx.update(servers).set({ plan: input.plan }).where(eq(servers.id, input.serverId));
+  });
 }
 
 /**
@@ -574,7 +591,7 @@ export async function upsertSubscription(db: Database, input: UpsertSubscription
  * Returns the new period end.
  */
 export async function extendSubscription(
-  db: Database,
+  db: Executor,
   serverId: string,
   plan: Plan,
   periodDays: number,

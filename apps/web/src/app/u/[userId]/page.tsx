@@ -155,7 +155,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
       <div style={{ height: 20 }} />
 
       {/* Two-column body */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.55fr) minmax(0, 1fr)', gap: 20, alignItems: 'start' }}>
+      <div className="grid-main-aside">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <div className="card">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
@@ -248,7 +248,7 @@ export default async function ProfilePage({ params, searchParams }: PageProps) {
             {profile.badges.length === 0 ? (
               <Empty>No badges earned yet.</Empty>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+              <div className="grid-quad">
                 {(profile.badges as Badge[]).map((b) => (
                   <div key={b} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7 }} title={BADGE_META[b]?.label ?? b}>
                     <div
