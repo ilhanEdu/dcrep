@@ -52,7 +52,7 @@ export async function resetTestDb(): Promise<void> {
   const db = testDb();
   await db.execute(sql`
     truncate table
-      servers, members, promo_codes, waitlist, job_runs, funnel_events
+      servers, members, promo_codes, waitlist, job_runs, funnel_events, web_events
     restart identity cascade
   `);
 }
