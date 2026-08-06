@@ -17,6 +17,7 @@ import {
   detectDuplicate,
   detectEndorsementRings,
   detectModAbuse,
+  detectReactionRing,
   detectReactionTrading,
   detectReciprocal,
   detectSpamBurst,
@@ -28,11 +29,13 @@ import {
   db,
   endorsersForTarget,
   flagTradingReactions,
+  flagTradingReactionsAmong,
   hasEndorsementRingCooldown,
   memberContributionCount,
   reactionEventsForPair,
   recentAuthoredMessages,
   recentChannelMessages,
+  recentServerReactionEvents,
   recentModEndorseActions,
   recentPeerEndorsementEdges,
   recordAutoPenalty,
@@ -83,6 +86,55 @@ export async function checkReactionTrading(
     for (const id of affected) queueRecompute(id);
   } catch (err) {
     logFail('reaction-trading', err);
+  }
+}
+
+/**
+ * Sweep a server's reaction graph for a rotating ring.
+ *
+ * `detectReactionRing` has existed, been exported and been unit-tested since the
+ * detector was written — including a test asserting that pairwise detection
+ * misses exactly the case it catches — but nothing ever called it. A correct
+ * algorithm that is never invoked stops no one.
+ *
+ * It runs as a sweep rather than per reaction because a ring is a property of
+ * the whole graph, not of the edge that happened to arrive last: checking on
+ * every reaction would re-read the server's entire 72h log thousands of times a
+ * day to answer a question whose answer changes slowly.
+ *
+ * Returns the members whose scores need recomputing.
+ */
+export async function sweepReactionRings(serverId: string): Promise<string[]> {
+  try {
+    const events = await recentServerReactionEvents(
+      db,
+      serverId,
+      REACTION_TRADING.windowHours,
+    );
+    if (events.length === 0) return [];
+
+    const result = detectReactionRing(events);
+    if (!result.flagged) return [];
+
+    await recordFlag(db, {
+      serverId,
+      flagType: 'reaction_trading',
+      involvedMemberIds: result.involvedMemberIds,
+      evidence: { ...result.evidence, source: 'ring_sweep' },
+    });
+    const affected = await flagTradingReactionsAmong(
+      db,
+      result.involvedMemberIds,
+      REACTION_TRADING.windowHours,
+    );
+    for (const id of affected) queueRecompute(id);
+    console.warn(
+      `[anti-gaming] reaction ring in server ${serverId}: ${result.involvedMemberIds.length} members`,
+    );
+    return affected;
+  } catch (err) {
+    logFail('reaction-ring-sweep', err);
+    return [];
   }
 }
 

@@ -134,7 +134,23 @@ export function enqueueJudgment(job: JudgeJob): void {
  */
 let pumping: Promise<void> | null = null;
 
-async function pump(): Promise<void> {
+/**
+ * Judgments in flight at once.
+ *
+ * The drain was strictly serial, so throughput was one provider round trip at a
+ * time — a few hundred milliseconds each, which is a ceiling well under one
+ * message per second. Any community busy enough to want an AI judge overruns
+ * that immediately and the queue simply sheds at MAX_PENDING, meaning the
+ * feature quietly did nothing precisely where it was needed.
+ *
+ * Kept modest deliberately: every one of these is a paid provider call against
+ * a shared rate limit, and the budget gates below are per-call rather than
+ * per-second. Raise it only alongside the spend you expect.
+ */
+const JUDGE_CONCURRENCY = Math.max(1, Number(process.env.AI_JUDGE_CONCURRENCY) || 4);
+
+/** One worker, pulling from the shared queue until it is empty. */
+async function judgeWorker(): Promise<void> {
   while (queue.length > 0) {
     const job = queue.shift()!;
     try {
@@ -143,6 +159,10 @@ async function pump(): Promise<void> {
       console.error(`[ai-judge] judgment failed for ${job.contentHash.slice(0, 8)}:`, err);
     }
   }
+}
+
+async function pump(): Promise<void> {
+  await Promise.all(Array.from({ length: JUDGE_CONCURRENCY }, () => judgeWorker()));
 }
 
 function schedulePump(): void {

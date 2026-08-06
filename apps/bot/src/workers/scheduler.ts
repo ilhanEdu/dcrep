@@ -16,6 +16,7 @@ import type { Client } from 'discord.js';
 import { ALERT_COLORS, createLogger, sendAdminAlert } from '@dcrep/shared';
 import { db, getJobLastRuns, markJobRun, recomputeQueueDepth } from '@dcrep/db';
 import { runDecay } from './decay-worker.js';
+import { runReactionRingSweep } from './anti-gaming-worker.js';
 import { runArchetypes } from './archetype-worker.js';
 import { runCleanup } from './cleanup-worker.js';
 import { runBackfillPoll, runWeeklyDigest, runWelcomePoll } from './digest-worker.js';
@@ -31,6 +32,7 @@ import { aiJudgeEnabled, aiJudgeQueueDepth } from '../services/ai-judge-service.
 const log = createLogger('scheduler');
 
 const DAY_MS = 24 * 60 * 60_000;
+const HOUR_MS = 60 * 60_000;
 const CHECK_TICK_MS = 15 * 60_000;
 const WELCOME_POLL_MS = 60_000;
 const HEARTBEAT_MS = 15 * 60_000;
@@ -43,6 +45,9 @@ interface Job {
 
 const JOBS: Job[] = [
   { name: 'decay', intervalMs: DAY_MS, run: () => runDecay() },
+  // Inside the 72h trading window, so a forming ring is seen repeatedly rather
+  // than after it has already collected a cycle's rewards.
+  { name: 'reaction-rings', intervalMs: 6 * HOUR_MS, run: () => runReactionRingSweep() },
   { name: 'cleanup', intervalMs: DAY_MS, run: () => runCleanup() },
   { name: 'plan-expiry', intervalMs: DAY_MS, run: () => runExpiryDowngrade() },
   { name: 'payment-reconciliation', intervalMs: DAY_MS, run: () => runPaymentReconciliation() },
