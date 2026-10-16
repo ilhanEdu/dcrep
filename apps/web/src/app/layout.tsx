@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Hanken_Grotesk, Space_Grotesk, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
+import { Analytics } from '@/components/Analytics';
 import { Header } from '@/components/Header';
 import { TwemojiProvider } from '@/components/Twemoji';
 import { VoiceDock } from '@/components/VoiceDock';
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </noscript>
       </head>
       <body>
+        <Analytics />
         <TwemojiProvider />
         <Header />
         {children}

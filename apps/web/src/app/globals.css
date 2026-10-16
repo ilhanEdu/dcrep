@@ -1077,3 +1077,253 @@ body {
   overflow-x: hidden;
   max-width: 100%;
 }
+
+/* ─────────────────────────────────────────────────────────────
+ * Metrics layer — the premium surface for /admin and dashboards.
+ *
+ * Extends the existing .card / .stat language rather than replacing it:
+ * same tokens, same radii, same easing curve as .reveal. Charts here are
+ * deliberately SINGLE-HUE. The tier palette (--t1..--t7) fails categorical
+ * colour validation — t3/t4 sit 6.8 ΔE apart in normal vision and t4/t5
+ * only 4.1 under protanopia — so it is safe for text-labelled badges but
+ * never for encoding series in a chart. Magnitude is carried by intensity
+ * of one hue; identity is carried by direct labels.
+ * ───────────────────────────────────────────────────────────── */
+
+/* ── Metric tile ─────────────────────────────────────────────── */
+.metric {
+  position: relative;
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px 16px 14px;
+  overflow: hidden;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s ease, box-shadow 0.35s ease;
+}
+/* Hairline highlight along the top edge — reads as a lit surface. */
+.metric::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-strong), transparent);
+}
+.metric:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+}
+.metric-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.metric-value {
+  font-family: var(--font-mono), monospace;
+  /* tabular-nums stops the value jittering as digits change on refresh. */
+  font-variant-numeric: tabular-nums;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin-top: 6px;
+}
+.metric-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-3);
+  min-height: 16px;
+}
+.metric-accent .metric-value {
+  color: var(--accent-2);
+}
+
+/* Delta chip. Status colour is always paired with an arrow glyph, so the
+   direction survives colour-blindness and greyscale printing. */
+.delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.delta-up { color: var(--good); }
+.delta-down { color: var(--bad); }
+.delta-flat { color: var(--text-3); }
+
+/* ── Grids ───────────────────────────────────────────────────── */
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+  gap: 12px;
+}
+
+/* ── Staggered entrance ──────────────────────────────────────── */
+/* Children set --i to their index; the delay is capped so a long list
+   never leaves the last row waiting seconds to appear. */
+@keyframes metric-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+.stagger > * {
+  animation: metric-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(min(var(--i, 0) * 45ms, 360ms));
+}
+
+/* ── Panel: a card that frames a chart ───────────────────────── */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.panel-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.panel-body { padding: 16px; }
+
+/* ── Bar rows (breakdowns) ───────────────────────────────────── */
+.bar-row {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.2s ease;
+}
+.bar-row:last-child { border-bottom: 0; }
+.bar-row:hover { background: var(--surface-2); }
+/* The proportional fill sits behind the text and animates out from the
+   left on first paint, so relative magnitude reads before the numbers do. */
+.bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+  opacity: 0.13;
+  transform-origin: left center;
+  animation: bar-grow 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(min(var(--i, 0) * 40ms, 320ms));
+}
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.bar-label {
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar-value {
+  position: relative;
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+/* ── Status pill ─────────────────────────────────────────────── */
+/* Always rendered with its text label; the dot is reinforcement, never
+   the sole carrier of meaning. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+/* ── Chart surface ───────────────────────────────────────────── */
+.chart-svg { display: block; width: 100%; }
+/* Keeps stroke weight uniform when the viewBox is stretched to fit. */
+.chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.chart-tip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.7);
+  z-index: 5;
+}
+
+/* ── Heat cell (retention grid) ──────────────────────────────── */
+/* Sequential: one hue, intensity carries magnitude. The percentage is
+   printed in every cell so the value never depends on reading colour. */
+.heat-cell {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  transition: outline-color 0.15s ease;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+}
+.heat-cell:hover { outline-color: var(--border-strong); }
+
+@media (prefers-reduced-motion: reduce) {
+  .metric,
+  .stagger > *,
+  .bar-fill,
+  .bar-row {
+    animation: none;
+    transition: none;
+  }
+  .metric:hover { transform: none; }
+}
+
+/* ── Wide page variant ───────────────────────────────────────
+ * Data-dense surfaces (platform admin, server dashboards) earn their
+ * width: metric grids gain columns and tables stop truncating. Marketing
+ * and docs deliberately stay at .page's narrower measure, where a long
+ * line length hurts reading rather than helping.
+ *
+ * Capped rather than full-bleed — beyond ~1560px a table row becomes a
+ * long horizontal scan between its first and last column.
+ * ───────────────────────────────────────────────────────────── */
+.page-wide {
+  max-width: 1560px;
+}
