@@ -11,13 +11,32 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from './schema/index';
 
+/**
+ * Pool size depends on how many copies of this process can exist at once.
+ *
+ * A long-lived server (the bot, `next start`, a container) is one process, so a
+ * real pool is what you want. Lambda is the opposite: every concurrent
+ * execution environment is its own process with its own pool, so `max` is
+ * multiplied by the concurrency rather than shared across it. At max:10 and 20
+ * concurrent invocations that's 200 connections — well past what Supabase will
+ * hand out, and the failure mode is the whole site 500ing at exactly the moment
+ * traffic arrives. One connection per environment is the correct setting there;
+ * concurrency is what scales, not the pool.
+ */
+function poolSize(): number {
+  return process.env.AWS_LAMBDA_FUNCTION_NAME ? 1 : 10;
+}
+
 function createDb() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error('DATABASE_URL is not set — cannot create a database client.');
   }
-  // `prepare: false` is recommended for transaction-pooling poolers (Supabase pgBouncer).
-  const queryClient = postgres(connectionString, { max: 10, prepare: false });
+  // `prepare: false` is required for transaction-pooling poolers (Supabase
+  // pgBouncer on port 6543), which is also what serverless should point at:
+  // the pooler holds the real Postgres connections so short-lived callers
+  // don't each need one.
+  const queryClient = postgres(connectionString, { max: poolSize(), prepare: false });
   return drizzle(queryClient, { schema });
 }
 

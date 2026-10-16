@@ -1,8 +1,22 @@
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const monorepoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   // The shared packages ship TypeScript source; let Next transpile them.
   transpilePackages: ['@dcrep/shared', '@dcrep/scoring', '@dcrep/db'],
+  experimental: {
+    // Next traces which files the server bundle actually needs. It infers the
+    // root from the nearest lockfile, which inside a workspace can resolve to
+    // apps/web and silently drop `packages/*` from the trace — fine on Vercel,
+    // which uploads the repo anyway, but on Lambda the bundle is exactly the
+    // traced set, so the site would deploy and then 500 on the first import.
+    // Pin it to the workspace root so the shared packages come along.
+    outputFileTracingRoot: monorepoRoot,
+  },
   images: {
     remotePatterns: [{ protocol: 'https', hostname: 'cdn.discordapp.com' }],
   },

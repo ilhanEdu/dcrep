@@ -5,14 +5,14 @@ function** (what Vercel does internally), provisioned by SST from
 [`sst.config.ts`](../../sst.config.ts).
 
 **The bot stays on Fly.io.** It's an always-on Discord Gateway client holding an
-outbound websocket — the one workload Lambda is genuinely bad at. Nothing in
+outbound websocket - the one workload Lambda is genuinely bad at. Nothing in
 this document touches it; keep using [DEPLOYMENT.md](./DEPLOYMENT.md) §2.
 
 ---
 
 ## Cost
 
-Sits inside AWS's **perpetual** free tiers at dcRep's traffic — not a 12-month
+Sits inside AWS's **perpetual** free tiers at dcRep's traffic - not a 12-month
 trial:
 
 | Service | Always-free allowance | Expected usage |
@@ -22,7 +22,7 @@ trial:
 | S3 | ~5 GB standard storage | build assets only |
 
 Realistically **$0–2/mo**, the variable part being Route53 (~$0.50/hosted zone)
-and CloudWatch log retention. Verify current allowances against your account —
+and CloudWatch log retention. Verify current allowances against your account -
 AWS restructured the free tier for newer accounts in 2025.
 
 ---
@@ -35,7 +35,7 @@ The CLI is already installed (v2, user-local at `~/.local/share/aws-cli`, with
 `~/.local/bin` on PATH via `~/.zshrc`). Authenticate in a browser:
 
 ```bash
-aws login --region ap-south-1
+aws login --region ap-northeast-1
 ```
 
 Credentials last 12 hours and renew for up to 90 days; re-run the same command
@@ -45,8 +45,10 @@ when they expire. Confirm it worked:
 aws sts get-caller-identity
 ```
 
-**Regions.** The server function runs in `ap-south-1`, next to Supabase.
-CloudFront certificates are issued in `us-east-1` regardless — SST handles that
+**Regions.** The server function runs in `ap-northeast-1` (Tokyo), next to
+Supabase. Confirm against the `DATABASE_URL` host before changing it - the
+hostname carries the region.
+CloudFront certificates are issued in `us-east-1` regardless - SST handles that
 automatically. The AWS Agent Toolkit is also `us-east-1`-only:
 
 ```bash
@@ -78,7 +80,7 @@ npx sst secret set DatabaseUrl 'postgresql://...@...pooler.supabase.com:6543/pos
 npx sst secret set NextauthSecret "$(openssl rand -base64 32)" --stage production
 ```
 
-Then the rest — `NextauthUrl`, `DiscordClientId`, `DiscordClientSecret`,
+Then the rest - `NextauthUrl`, `DiscordClientId`, `DiscordClientSecret`,
 `PlatformAdminDiscordIds`, `CryptoPayoutWallet`, `CredentialEncryptionKey`,
 `AdminAlertWebhookUrl`, `UpstashRedisRestUrl`, `UpstashRedisRestToken`,
 `AnalyticsSalt`:
@@ -88,17 +90,17 @@ npx sst secret list --stage production
 ```
 
 Notes:
-- **`NextauthUrl`** — set to the CloudFront URL for the smoke test, then update
+- **`NextauthUrl`** - set to the CloudFront URL for the smoke test, then update
   it to `https://dcrep.xyz` at cutover and redeploy.
-- **`UpstashRedisRestUrl` / `Token`** — without these the rate limiter degrades
+- **`UpstashRedisRestUrl` / `Token`** - without these the rate limiter degrades
   to a per-process Map, which on Lambda means *no limit at all*, including on
   the routes that grant paid plans. Free tier at upstash.com is enough. Create
-  the database in **Mumbai** to match the server function, pick **Regional**
-  (not Global), and use the **read-write** REST token — the read-only one
+  the database in **Tokyo** to match the server function, pick **Regional**
+  (not Global), and use the **read-write** REST token - the read-only one
   rejects the `INCR` the limiter depends on, and it fails quietly.
-- **`AnalyticsSalt`** — `openssl rand -hex 32`. Salts the daily visitor hash so
+- **`AnalyticsSalt`** - `openssl rand -hex 32`. Salts the daily visitor hash so
   analytics can count unique visitors without storing anything identifying.
-- **`CredentialEncryptionKey`** — must be the *same* value the bot uses on Fly,
+- **`CredentialEncryptionKey`** - must be the *same* value the bot uses on Fly,
   or the bot can't decrypt BYOK provider keys the web app saved.
 
 ---
@@ -110,14 +112,14 @@ npx sst deploy --stage production
 ```
 
 Outputs a CloudFront URL like `https://d111111abcdef8.cloudfront.net`. The
-domain is deliberately **not** attached yet — dcrep.xyz keeps pointing at Vercel
+domain is deliberately **not** attached yet - dcrep.xyz keeps pointing at Vercel
 until you've confirmed AWS works.
 
 For Discord login to work on that temporary URL, add its callback to the Discord
 app's OAuth2 redirects:
 `https://<cloudfront-url>/api/auth/callback/discord`
 
-### Smoke test — do all of these
+### Smoke test - do all of these
 
 ```bash
 curl -sI https://<cloudfront-url>/ | grep -i content-security-policy
@@ -127,12 +129,12 @@ curl -sI https://<cloudfront-url>/ | grep -i content-security-policy
    `Content-Security-Policy` response header **matches** the `nonce="…"` on the
    `<script>` tags in that same response. This is verified working under
    `next start`; if OpenNext ever runs middleware as a separate function the
-   nonces desync and every script is blocked — a blank white page. Check it.
-2. **Health/database** — `curl https://<cloudfront-url>/api/health` → `{"status":"ok","db":true}`.
+   nonces desync and every script is blocked - a blank white page. Check it.
+2. **Health/database** - `curl https://<cloudfront-url>/api/health` → `{"status":"ok","db":true}`.
    A `degraded` here means the pooler URL or security group is wrong.
-3. **Login** — sign in with Discord end to end.
-4. **A dynamic page** — load `/dashboard`, which exercises SSR + session + DB.
-5. **Static assets** — confirm CSS/fonts load (S3 origin + CloudFront wiring).
+3. **Login** - sign in with Discord end to end.
+4. **A dynamic page** - load `/dashboard`, which exercises SSR + session + DB.
+5. **Static assets** - confirm CSS/fonts load (S3 origin + CloudFront wiring).
 
 ---
 
@@ -140,7 +142,7 @@ curl -sI https://<cloudfront-url>/ | grep -i content-security-policy
 
 Only after the smoke test passes.
 
-### If DNS moves to Route53 (recommended — SST automates the cert)
+### If DNS moves to Route53 (recommended - SST automates the cert)
 
 1. Route53 → Create hosted zone for `dcrep.xyz`.
 2. At your registrar, change the nameservers to the four Route53 NS records.
@@ -175,7 +177,7 @@ CloudFront distribution. Apex CNAMEs need a registrar supporting ALIAS/flattenin
 ## Rollback
 
 DNS still points wherever you last set it, so the fast rollback is to point it
-back at Vercel — keep that project alive until you're confident.
+back at Vercel - keep that project alive until you're confident.
 
 Infrastructure rollback:
 
@@ -193,9 +195,9 @@ from the previous commit. Production `removal` is set to `retain`, so
 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) replaces Vercel's
 git integration: push to `main` → typecheck + test → `sst deploy`. It needs
 
-- repo **secret** `AWS_DEPLOY_ROLE_ARN` — an IAM role trusting GitHub's OIDC
+- repo **secret** `AWS_DEPLOY_ROLE_ARN` - an IAM role trusting GitHub's OIDC
   provider (no long-lived keys in the repo), and
-- repo **variable** `DCREP_DOMAIN` — set to `dcrep.xyz` after cutover, left
+- repo **variable** `DCREP_DOMAIN` - set to `dcrep.xyz` after cutover, left
   unset before it.
 
 ---

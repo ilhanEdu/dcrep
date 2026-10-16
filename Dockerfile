@@ -1,5 +1,5 @@
 # dcRep Discord bot — always-on process (Railway / Fly / any container host).
-# The web app deploys separately to Vercel.
+# The web app deploys separately to AWS (see sst.config.ts).
 #
 # Workspace packages ship TypeScript source (package "main" → src/*.ts), so the
 # bot runs under tsx in production rather than precompiling every package.
