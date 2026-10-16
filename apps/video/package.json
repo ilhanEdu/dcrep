@@ -1,0 +1,24 @@
+{
+  "name": "@dcrep/video",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Remotion compositions for marketing video. Renders to static assets \u2014 the web app never imports this.",
+  "scripts": {
+    "studio": "remotion studio",
+    "render:hero": "remotion render HeroLoop ../web/public/hero/hero.mp4 --codec=h264 --crf=28",
+    "render:poster": "remotion still HeroLoop ../web/public/hero/hero-poster.jpg --frame=270 --quality=88",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "render:all": "npm run render:hero && npm run render:poster"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.18",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.7.2"
+  }
+}
