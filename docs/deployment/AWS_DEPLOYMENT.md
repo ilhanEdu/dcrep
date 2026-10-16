@@ -45,6 +45,59 @@ when they expire. Confirm it worked:
 aws sts get-caller-identity
 ```
 
+#### `aws login` is not enough for SST
+
+`aws login` stores its session in `~/.aws/login` and points at it with a
+`login_session` key in the profile. That key is understood by the AWS CLI and
+by nothing else. SST deploys through Pulumi, which resolves credentials with
+the AWS SDK's shared-config chain, finds no usable entry, falls through to
+querying the EC2 instance metadata service, and fails on a laptop with:
+
+```
+AWS credentials are not configured ... dial tcp 169.254.169.254:80: connect: no route to host
+```
+
+Bridge it with a second profile that shells out to the CLI for a session. The
+SDK re-invokes `credential_process` whenever the short-lived session expires,
+so `aws login` every 12 hours stays the only manual step. Append to
+`~/.aws/config`:
+
+```ini
+[profile sst]
+region = ap-northeast-1
+credential_process = aws configure export-credentials --profile default --format process
+```
+
+Then prefix every `sst` command in this document with `AWS_PROFILE=sst`:
+
+```bash
+AWS_PROFILE=sst aws sts get-caller-identity
+```
+
+Do **not** put `profile: 'sst'` in `sst.config.ts`. CI authenticates by OIDC
+and supplies credentials through the environment; a hardcoded local profile
+name would break the deploy workflow.
+
+### 1b. Confirm the account is actually activated
+
+An account can authenticate before AWS has finished signing it up, and the
+failure arrives later as a service error rather than an auth error:
+`NotSignedUp` from S3, `OptInRequired` from CloudFormation,
+`SubscriptionRequiredException` from SSM and Lambda. IAM and STS answer
+normally throughout, because they do not bill - so
+`aws sts get-caller-identity` succeeding proves nothing here.
+
+The cause is an incomplete registration: no payment method, or identity and
+phone verification not finished. Activation is usually minutes, occasionally up
+to 24 hours. Check before trying to deploy:
+
+```bash
+AWS_PROFILE=sst aws ssm describe-parameters --region ap-northeast-1
+```
+
+An empty `Parameters` list means activated. `SubscriptionRequiredException`
+means not yet, and no amount of retrying `sst deploy` will change that.
+
 **Regions.** The server function runs in `ap-northeast-1` (Tokyo), next to
 Supabase. Confirm against the `DATABASE_URL` host before changing it - the
 hostname carries the region.
@@ -73,11 +126,11 @@ first time you get real concurrent traffic.
 Each is stored in SSM Parameter Store, per stage. Nothing lands in git.
 
 ```bash
-npx sst secret set DatabaseUrl 'postgresql://...@...pooler.supabase.com:6543/postgres' --stage production
+AWS_PROFILE=sst npx sst secret set DatabaseUrl 'postgresql://...@...pooler.supabase.com:6543/postgres' --stage production
 ```
 
 ```bash
-npx sst secret set NextauthSecret "$(openssl rand -base64 32)" --stage production
+AWS_PROFILE=sst npx sst secret set NextauthSecret "$(openssl rand -base64 32)" --stage production
 ```
 
 Then the rest - `NextauthUrl`, `DiscordClientId`, `DiscordClientSecret`,
@@ -86,8 +139,12 @@ Then the rest - `NextauthUrl`, `DiscordClientId`, `DiscordClientSecret`,
 `AnalyticsSalt`:
 
 ```bash
-npx sst secret list --stage production
+AWS_PROFILE=sst npx sst secret list --stage production
 ```
+
+`secret list` prints the values, not just the names. Run it in your own
+terminal, not in an agent session - CLAUDE.md asks that secret values never
+enter an agent's context, and this is the command that would do it.
 
 Notes:
 - **`NextauthUrl`** - set to the CloudFront URL for the smoke test, then update
@@ -108,7 +165,7 @@ Notes:
 ## First deploy (no DNS change)
 
 ```bash
-npx sst deploy --stage production
+AWS_PROFILE=sst npx sst deploy --stage production
 ```
 
 Outputs a CloudFront URL like `https://d111111abcdef8.cloudfront.net`. The
@@ -150,7 +207,7 @@ Only after the smoke test passes.
 3. Deploy with the domain enabled:
 
 ```bash
-DCREP_DOMAIN=dcrep.xyz npx sst deploy --stage production
+DCREP_DOMAIN=dcrep.xyz AWS_PROFILE=sst npx sst deploy --stage production
 ```
 
 SST issues the ACM certificate, validates it via DNS, and points the apex and
@@ -164,7 +221,7 @@ CloudFront distribution. Apex CNAMEs need a registrar supporting ALIAS/flattenin
 
 ### Then, in order
 
-1. `npx sst secret set NextauthUrl https://dcrep.xyz --stage production`
+1. `AWS_PROFILE=sst npx sst secret set NextauthUrl https://dcrep.xyz --stage production`
 2. Redeploy so the new `NEXTAUTH_URL` / `NEXT_PUBLIC_APP_URL` take effect.
 3. Discord Developer Portal → OAuth2 → set the redirect to
    `https://dcrep.xyz/api/auth/callback/discord` and remove the CloudFront one.
@@ -182,7 +239,7 @@ back at Vercel - keep that project alive until you're confident.
 Infrastructure rollback:
 
 ```bash
-npx sst deploy --stage production
+AWS_PROFILE=sst npx sst deploy --stage production
 ```
 
 from the previous commit. Production `removal` is set to `retain`, so
