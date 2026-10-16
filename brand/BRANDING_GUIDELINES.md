@@ -1,4 +1,4 @@
-# dcRep — Branding Guidelines
+# dcRep - Branding Guidelines
 
 > **Purpose of this file:** A self-contained context file for any LLM, designer, or collaborator working on dcRep content. Drop this file into any AI tool's context window and the output will be on-brand.
 
@@ -20,7 +20,7 @@
 
 ## Logo Usage
 
-- Name is always written as **dcRep** — lowercase "dc", capital "R", lowercase "ep"
+- Name is always written as **dcRep** - lowercase "dc", capital "R", lowercase "ep"
 - Never: DCRep · DC Rep · Dcrep · dc rep · DCREP
 - Logo file: `dcRep-logo.png` (96×96, PNG with transparency)
 - Banner file: `dcRep-x-banner.png` (X/Twitter banner)
@@ -103,7 +103,7 @@ background: linear-gradient(90deg, #5b8def, #2bb3c0);
 - Headlines: sentence case (not title case). "Reputation that rewards quality" not "Reputation That Rewards Quality"
 - Lowercase for social copy by default
 - ALL CAPS only for single-word emphasis
-- Never use decorative or display fonts — Inter is the only allowed sans-serif
+- Never use decorative or display fonts - Inter is the only allowed sans-serif
 - Formula always set in monospace: `Q×0.35 + V×0.30 + I×0.20 + C×0.15`
 
 ---
@@ -137,7 +137,7 @@ background: linear-gradient(90deg, #5b8def, #2bb3c0);
 
 | Phrase | Context |
 |---|---|
-| "Reputation that rewards quality, not noise." | Brand promise — use often |
+| "Reputation that rewards quality, not noise." | Brand promise - use often |
 | "MEE6 measures noise. dcRep measures signal." | Competitive positioning |
 | "Trust is the product." | Anti-gaming context |
 | "We never train a model. We brief one." | AI judge context |
@@ -156,11 +156,11 @@ background: linear-gradient(90deg, #5b8def, #2bb3c0);
 
 - Single posts: max 280 characters
 - Threads: numbered sections, each self-contained
-- No external links in tweet body — put in replies or thread ends (links cut organic reach ~50%)
-- Max 2 hashtags — 3+ triggers spam filters. Use only when relevant.
+- No external links in tweet body - put in replies or thread ends (links cut organic reach ~50%)
+- Max 2 hashtags - 3+ triggers spam filters. Use only when relevant.
 - No engagement bait ("drop a 🔥 if you agree")
 - Emoji: only for crypto-native audience where it's standard. None for dev/technical audience.
-- Line breaks between thoughts — no wall-of-text posts
+- Line breaks between thoughts - no wall-of-text posts
 
 ### Image Specs (X)
 
@@ -181,7 +181,7 @@ All dcRep visuals use dark backgrounds by default. The product UI is dark. The b
 
 ### Minimal
 
-No gradients on text. No drop shadows unless subtle. No decorative elements unless they serve a purpose. White space is intentional — don't fill it.
+No gradients on text. No drop shadows unless subtle. No decorative elements unless they serve a purpose. White space is intentional - don't fill it.
 
 ### Data-led
 
@@ -189,7 +189,7 @@ dcRep has numbers. Use them. A stat card with one large number is more powerful 
 
 ### Premium but not corporate
 
-Think: Vercel, Linear, Raycast. Not Salesforce, HubSpot, or MailChimp. The aesthetic is developer-native — dark, precise, confident.
+Think: Vercel, Linear, Raycast. Not Salesforce, HubSpot, or MailChimp. The aesthetic is developer-native - dark, precise, confident.
 
 ---
 
@@ -235,7 +235,7 @@ Every post should belong to one of these pillars:
 
 | Pillar | Frequency | What It Contains |
 |---|---|---|
-| **Problem** | 2x/week | The dysfunction in Discord reputation systems — sycophancy, favoritism, noise |
+| **Problem** | 2x/week | The dysfunction in Discord reputation systems - sycophancy, favoritism, noise |
 | **Product** | 2x/week | Features, formula, anti-gaming, how it works |
 | **Social proof** | 1x/week | Milestones, installs, scores, real community data |
 | **Education** | 1x/week | Threads, explainers, how reputation systems should work |

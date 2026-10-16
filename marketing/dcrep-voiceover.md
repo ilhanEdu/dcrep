@@ -1,4 +1,4 @@
-# dcRep — voiceover only (with delivery direction)
+# dcRep - voiceover only (with delivery direction)
 
 How to read this:
 - (pause) = short beat, half a second. (long pause) = let it land, ~1.5s.
@@ -25,7 +25,7 @@ that's not a healthy community. (pause) that's a room full of people guessing wh
 
 ---
 
-## problem one — sycophancy
+## problem one - sycophancy
 [lower, like you're saying the quiet part]
 
 here's the thing nobody says out loud.
@@ -46,7 +46,7 @@ you end up with a community that looks alive (pause) and is actually **hollow**.
 
 ---
 
-## problem two — favoritism
+## problem two - favoritism
 [matter-of-fact, like ticking off a list]
 
 second problem. favoritism.
@@ -66,7 +66,7 @@ it's a back-scratching network. the points go to the **well-connected** (pause) 
 
 ---
 
-## problem three — noise buries signal
+## problem three - noise buries signal
 [lean in, this is the relatable one]
 
 third one. (pause) and this is the one everyone feels.

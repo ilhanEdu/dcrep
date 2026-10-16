@@ -1,6 +1,6 @@
-# dcRep — The Complete Master File
+# dcRep - The Complete Master File
 
-> **Purpose of this document:** Give anyone who reads it the ability to understand dcRep deeply — its vision, architecture, scoring math, anti-gaming systems, codebase, deployment, business model, known issues, roadmap, and content strategy — and answer any question about it as if they were the developer and founder.
+> **Purpose of this document:** Give anyone who reads it the ability to understand dcRep deeply - its vision, architecture, scoring math, anti-gaming systems, codebase, deployment, business model, known issues, roadmap, and content strategy - and answer any question about it as if they were the developer and founder.
 
 > **Built by:** [@ilhanEdu](https://x.com/ilhanEdu) · [dcrep.xyz](https://dcrep.xyz)
 
@@ -14,21 +14,21 @@
 4. [Architecture Overview](#4-architecture-overview)
 5. [Monorepo Structure](#5-monorepo-structure)
 6. [Tech Stack](#6-tech-stack)
-7. [The Scoring Engine — Deep Dive](#7-the-scoring-engine--deep-dive)
-8. [The Anti-Gaming Engine — All 8 Modules](#8-the-anti-gaming-engine--all-8-modules)
+7. [The Scoring Engine - Deep Dive](#7-the-scoring-engine--deep-dive)
+8. [The Anti-Gaming Engine - All 8 Modules](#8-the-anti-gaming-engine--all-8-modules)
 9. [Tiers, Archetypes & Badges](#9-tiers-archetypes--badges)
 10. [Score Decay System](#10-score-decay-system)
 11. [The Discord Bot](#11-the-discord-bot)
 12. [The Web Application](#12-the-web-application)
 13. [Database Schema](#13-database-schema)
 14. [Billing & Monetization](#14-billing--monetization)
-15. [AI Judge — Phase 2 "Server Brain"](#15-ai-judge--phase-2-server-brain)
-16. [Edge Cases — All 25 Scenarios](#16-edge-cases--all-25-scenarios)
+15. [AI Judge - Phase 2 "Server Brain"](#15-ai-judge--phase-2-server-brain)
+16. [Edge Cases - All 25 Scenarios](#16-edge-cases--all-25-scenarios)
 17. [Deployment & Infrastructure](#17-deployment--infrastructure)
-18. [Environment Variables — Complete Reference](#18-environment-variables--complete-reference)
+18. [Environment Variables - Complete Reference](#18-environment-variables--complete-reference)
 19. [Security Audit Findings & Fixes](#19-security-audit-findings--fixes)
 20. [Market Assessment & Go-To-Market Strategy](#20-market-assessment--go-to-market-strategy)
-21. [Full Roadmap — Phases 0 through 4](#21-full-roadmap--phases-0-through-4)
+21. [Full Roadmap - Phases 0 through 4](#21-full-roadmap--phases-0-through-4)
 22. [Content & Launch Strategy](#22-content--launch-strategy)
 23. [Key Design Decisions & Why](#23-key-design-decisions--why)
 24. [Quickstart for New Developers](#24-quickstart-for-new-developers)
@@ -37,11 +37,11 @@
 
 ## 1. What is dcRep
 
-dcRep is a **reputation layer for Discord communities**. It is a passive bot that scores members on the **substance of what they contribute** — not how much they post — powered by a transparent Q·V·I·C scoring engine, an 8-module anti-gaming system, and a polished web app for profiles, leaderboards, moderation, and billing.
+dcRep is a **reputation layer for Discord communities**. It is a passive bot that scores members on the **substance of what they contribute** - not how much they post - powered by a transparent Q·V·I·C scoring engine, an 8-module anti-gaming system, and a polished web app for profiles, leaderboards, moderation, and billing.
 
 **One sentence:** "Reputation that rewards quality, not noise."
 
-**One paragraph:** Most "level" bots reward spam — more messages, more XP. dcRep flips that: it measures helpfulness, depth, and trust so the people who actually carry a community rise to the top, and gaming the system doesn't work. Every member gets a score from 0–1000, the math is transparent, and an 8-module anti-gaming engine catches reaction-trading, endorsement rings, sybils, spam bursts, duplication, flooding, mod abuse, and fake-helpful patterns.
+**One paragraph:** Most "level" bots reward spam - more messages, more XP. dcRep flips that: it measures helpfulness, depth, and trust so the people who actually carry a community rise to the top, and gaming the system doesn't work. Every member gets a score from 0–1000, the math is transparent, and an 8-module anti-gaming engine catches reaction-trading, endorsement rings, sybils, spam bursts, duplication, flooding, mod abuse, and fake-helpful patterns.
 
 **Status:** Live at [dcrep.xyz](https://dcrep.xyz). 65 unit tests passing. All typechecks pass.
 
@@ -49,14 +49,14 @@ dcRep is a **reputation layer for Discord communities**. It is a passive bot tha
 
 ## 2. The Problem dcRep Solves
 
-### Problem 1: Sycophancy — "Everyone Agrees"
-Most people in Discord servers aren't agreeing because ideas are good. They're agreeing because they think agreement gets them something — a role, a whitelist, a reputation for being "loyal." Bad ideas sail through. The few people who'd push back stay quiet because pushing back feels expensive and agreeing feels free. You end up with a community that looks alive and is actually hollow.
+### Problem 1: Sycophancy - "Everyone Agrees"
+Most people in Discord servers aren't agreeing because ideas are good. They're agreeing because they think agreement gets them something - a role, a whitelist, a reputation for being "loyal." Bad ideas sail through. The few people who'd push back stay quiet because pushing back feels expensive and agreeing feels free. You end up with a community that looks alive and is actually hollow.
 
-### Problem 2: Favoritism — "Who You Know > What You Say"
-A lot of "reputation" in Discord isn't earned inside the server at all — it's borrowed from somewhere else. Someone has a big role in another server, so people here treat them well, boost them, hand them access, hoping it pays off. It's a back-scratching network. The points go to the well-connected, not the people doing the work.
+### Problem 2: Favoritism - "Who You Know > What You Say"
+A lot of "reputation" in Discord isn't earned inside the server at all - it's borrowed from somewhere else. Someone has a big role in another server, so people here treat them well, boost them, hand them access, hoping it pays off. It's a back-scratching network. The points go to the well-connected, not the people doing the work.
 
-### Problem 3: Noise Buries Signal — "gm × 10,000"
-The loudest people aren't the most useful. Someone drops a genuinely good answer, a real piece of analysis, a fix that unblocks ten people — and within two minutes it's buried under a thousand GMs and one-word chats. Then the bot rewards it, because most level bots count messages. More posts, more XP. So the person spamming "gm" 400 times a day outranks the person who wrote the thing everyone actually needed.
+### Problem 3: Noise Buries Signal - "gm × 10,000"
+The loudest people aren't the most useful. Someone drops a genuinely good answer, a real piece of analysis, a fix that unblocks ten people - and within two minutes it's buried under a thousand GMs and one-word chats. Then the bot rewards it, because most level bots count messages. More posts, more XP. So the person spamming "gm" 400 times a day outranks the person who wrote the thing everyone actually needed.
 
 ### The Root Cause
 "The problem isn't the people. It's what we measure. If you reward noise, you get noise. If you reward agreement, you get yes-men. Measure the wrong thing and the community optimizes for the wrong thing. Every time."
@@ -69,21 +69,21 @@ The loudest people aren't the most useful. Someone drops a genuinely good answer
 Volume-based XP bots (MEE6, Arcane, Tatsu, ProBot) dominate and they all reward noise. Nobody owns quality-based reputation. dcRep's wedge: **"MEE6 measures noise. dcRep measures signal."**
 
 ### Why Passive
-The bot is deliberately passive — it watches, scores, and stays out of the way. Members live in Discord; the bot is a background process that tracks contributions without interrupting conversations. Scoring happens automatically; members only interact via slash commands when they choose to.
+The bot is deliberately passive - it watches, scores, and stays out of the way. Members live in Discord; the bot is a background process that tracks contributions without interrupting conversations. Scoring happens automatically; members only interact via slash commands when they choose to.
 
 ### Why Transparent Math
 The Q·V·I·C formula is public. Scores can never drift between the bot and web app because the same pure-function scoring package runs in both. Nobody has to trust a black box.
 
 ### Why Anti-Gaming First
-Reputation systems without anti-gaming are self-defeating. If you can farm a score by trading favors with friends, the leaderboard means nothing. dcRep ships 8 detection modules on day one — more than the user count justifies — because trust is the product.
+Reputation systems without anti-gaming are self-defeating. If you can farm a score by trading favors with friends, the leaderboard means nothing. dcRep ships 8 detection modules on day one - more than the user count justifies - because trust is the product.
 
 ### Why Monorepo
 The bot and web app share database schema, scoring logic, type definitions, and utility functions. A monorepo prevents drift between the two and ensures the scoring engine is a single source of truth in code.
 
 ### Who the Target Users Are
-1. **Support/dev communities** (SaaS, open-source, indie tools) — need to find who actually answers questions, to recruit mods and community champions.
-2. **Crypto/DAO communities** — need sybil-resistant contributor ranking for whitelists, airdrops, contributor rewards. They also actually pay, and crypto-native billing already matches their habits.
-3. **Large creator/education servers** — mods drown; they need a shortlist of trustworthy members.
+1. **Support/dev communities** (SaaS, open-source, indie tools) - need to find who actually answers questions, to recruit mods and community champions.
+2. **Crypto/DAO communities** - need sybil-resistant contributor ranking for whitelists, airdrops, contributor rewards. They also actually pay, and crypto-native billing already matches their habits.
+3. **Large creator/education servers** - mods drown; they need a shortlist of trustworthy members.
 
 Generic social/gaming servers will **not** pay for this. They're happy with free XP bots.
 
@@ -96,7 +96,7 @@ Discord Gateway events
         │
         ▼
 ┌─────────────────────────────┐
-│  🤖 Bot — discord.js v14    │ ← Fly.io (always-on, ~$2–3/mo)
+│  🤖 Bot - discord.js v14    │ ← Fly.io (always-on, ~$2–3/mo)
 │  events · commands · workers │
 └─────────┬───────────────────┘
           │   imports
@@ -114,7 +114,7 @@ Discord Gateway events
           │
           ▼
 ┌─────────────────────────────┐
-│  🌐 Web — Next.js 14        │ ← Vercel (auto-deploys on push)
+│  🌐 Web - Next.js 14        │ ← Vercel (auto-deploys on push)
 │  profiles · dashboards · admin│
 │  Also imports @dcrep/scoring │
 └─────────────────────────────┘
@@ -125,7 +125,7 @@ Discord Gateway events
 └─────────────────────────────┘
 ```
 
-**Key architectural principle:** The scoring and anti-gaming logic lives in **pure, I/O-free packages** imported by both the bot and the web app — a single source of truth, fully unit-tested.
+**Key architectural principle:** The scoring and anti-gaming logic lives in **pure, I/O-free packages** imported by both the bot and the web app - a single source of truth, fully unit-tested.
 
 ---
 
@@ -147,12 +147,12 @@ dcRep/
 │   │       ├── admin-alert.ts    # Discord webhook alert helper
 │   │       └── credentials.ts   # AES credential encryption/decryption
 │   │
-│   ├── scoring/                  # Core scoring engine — PURE, NO I/O
+│   ├── scoring/                  # Core scoring engine - PURE, NO I/O
 │   │   └── src/
-│   │       ├── quality.ts        # Q component (0–100) — substance analysis
-│   │       ├── validation.ts     # V component (0–100) — peer/mod endorsements
-│   │       ├── impact.ts         # I component (0–100) — conversation influence
-│   │       ├── consistency.ts    # C component (0–100) — sustained participation
+│   │       ├── quality.ts        # Q component (0–100) - substance analysis
+│   │       ├── validation.ts     # V component (0–100) - peer/mod endorsements
+│   │       ├── impact.ts         # I component (0–100) - conversation influence
+│   │       ├── consistency.ts    # C component (0–100) - sustained participation
 │   │       ├── composite.ts      # Base = Q·0.35 + V·0.30 + I·0.20 + C·0.15
 │   │       ├── penalties.ts      # Penalty amounts and rules
 │   │       ├── decay.ts          # Time-based score decay with tier floors
@@ -162,7 +162,7 @@ dcRep/
 │   │       ├── constants.ts      # All default weights, thresholds, caps
 │   │       └── __tests__/        # Vitest unit tests
 │   │
-│   ├── anti-gaming/              # 8 detection modules — PURE, NO I/O
+│   ├── anti-gaming/              # 8 detection modules - PURE, NO I/O
 │   │   └── src/
 │   │       ├── reaction-trading.ts
 │   │       ├── endorsement-rings.ts
@@ -200,7 +200,7 @@ dcRep/
 ├── apps/
 │   ├── bot/                      # Discord bot (persistent process)
 │   │   └── src/
-│   │       ├── index.ts          # Entry point — intents, event wiring, login
+│   │       ├── index.ts          # Entry point - intents, event wiring, login
 │   │       ├── config.ts         # Env variable loading
 │   │       ├── events/           # 12 Gateway event handlers
 │   │       │   ├── messageCreate.ts, messageDelete.ts, messageUpdate.ts
@@ -271,11 +271,11 @@ dcRep/
 | **Hosting (Bot)** | Fly.io | Always-on worker, ~$2–3/mo, shared-cpu-1x/512MB |
 | **Hosting (DB)** | Supabase | Managed Postgres |
 | **Payments (Fiat)** | Stripe | Checkout sessions + webhooks |
-| **Payments (Crypto)** | Non-custodial on-chain | USDC (Ethereum) / USDT (BSC) — paid straight to project wallet |
+| **Payments (Crypto)** | Non-custodial on-chain | USDC (Ethereum) / USDT (BSC) - paid straight to project wallet |
 
 ---
 
-## 7. The Scoring Engine — Deep Dive
+## 7. The Scoring Engine - Deep Dive
 
 ### The Formula
 
@@ -288,13 +288,13 @@ Each component is independently scored 0–100, then combined with fixed weights
 
 ---
 
-### Q — Quality (35% weight)
+### Q - Quality (35% weight)
 
-**What it measures:** The substance of contributions — depth, code, links, structure.
+**What it measures:** The substance of contributions - depth, code, links, structure.
 
 **Two layers:**
-1. **Per-message quality** (`scoreContributionQuality`, 0–100) — stored on each Contribution Object
-2. **Member-level Q** (`aggregateQuality`, 0–100) — aggregated over a window of contributions
+1. **Per-message quality** (`scoreContributionQuality`, 0–100) - stored on each Contribution Object
+2. **Member-level Q** (`aggregateQuality`, 0–100) - aggregated over a window of contributions
 
 **How per-message quality works:**
 - Messages shorter than **80 characters** (the `substanceThreshold`) contribute little substance
@@ -320,14 +320,14 @@ Each component is independently scored 0–100, then combined with fixed weights
 
 **How member-level Q works:**
 - Blends *sustained* quality (mean of all scored contributions) with the member's *best* work
-- Formula: `blended = avg × 0.6 + top5avg × 0.4` — rewards consistency + peaks
+- Formula: `blended = avg × 0.6 + top5avg × 0.4` - rewards consistency + peaks
 - Volume saturation: full credit reached by ~12 quality contributions (`1 - e^(-count/6)`)
 
 > **Known limitation (from audit):** "Quality" is currently a regex/heuristic. A 300-char pasted lorem-ipsum with a fake link outscores a short, correct answer. This is both gameable and unfair to non-technical communities. The Phase 2 AI judge addresses this.
 
 ---
 
-### V — Validation (30% weight)
+### V - Validation (30% weight)
 
 **What it measures:** Peer and moderator endorsements of genuinely helpful work.
 
@@ -344,7 +344,7 @@ Each component is independently scored 0–100, then combined with fixed weights
 
 ---
 
-### I — Impact (20% weight)
+### I - Impact (20% weight)
 
 **What it measures:** How much a member moves conversations and unblocks others.
 
@@ -356,11 +356,11 @@ Each component is independently scored 0–100, then combined with fixed weights
 - **Longevity:** still being engaged with after 7 days → +8
 - **Saturation:** 100 raw impact points maps to I=100
 
-> **Known limitation:** `replyReferences`, `crossReferences`, and `longLivedContributions` are currently hardcoded to 0 in the recompute query — the data model exists but these signals aren't fully wired yet.
+> **Known limitation:** `replyReferences`, `crossReferences`, and `longLivedContributions` are currently hardcoded to 0 in the recompute query - the data model exists but these signals aren't fully wired yet.
 
 ---
 
-### C — Consistency (15% weight)
+### C - Consistency (15% weight)
 
 **What it measures:** Sustained, reliable participation over time.
 
@@ -377,7 +377,7 @@ Each component is independently scored 0–100, then combined with fixed weights
 
 ---
 
-## 8. The Anti-Gaming Engine — All 8 Modules
+## 8. The Anti-Gaming Engine - All 8 Modules
 
 All 8 modules are pure functions, fully unit-tested, with no I/O. They live in `packages/anti-gaming/`.
 
@@ -408,7 +408,7 @@ All 8 modules are pure functions, fully unit-tested, with no I/O. They live in `
 
 ### Module 6: Channel Flooding
 - **Detects:** Posting excessively in a single channel
-- **Action:** Diminishing returns — 60% reduction per additional message per channel per 24h, daily caps
+- **Action:** Diminishing returns - 60% reduction per additional message per channel per 24h, daily caps
 - **Penalty:** −5 points
 
 ### Module 7: Mod/Admin Abuse
@@ -511,17 +511,17 @@ The bot runs under `tsx` (TypeScript executed directly, no build step). On start
 | `interactionCreate` | `onInteractionCreate` | Routes slash commands |
 
 ### 10 Slash Commands
-- `/profile` — View member profile (score, tier, archetype, badges)
-- `/leaderboard` — Server leaderboard
-- `/endorse @user` — Peer endorsement
-- `/appeal` — Appeal a penalty
-- `/modflag` — Report a member to mods
-- `/preferences` — Opt-out, vacation mode, notification settings
-- `/admin config` — Server configuration
-- `/admin status` — Server health stats
-- `/mod endorse` — Mod "High Value" endorsement
-- `/mod penalty` — Manual mod penalty
-- `/mod review` — Review anti-gaming flags
+- `/profile` - View member profile (score, tier, archetype, badges)
+- `/leaderboard` - Server leaderboard
+- `/endorse @user` - Peer endorsement
+- `/appeal` - Appeal a penalty
+- `/modflag` - Report a member to mods
+- `/preferences` - Opt-out, vacation mode, notification settings
+- `/admin config` - Server configuration
+- `/admin status` - Server health stats
+- `/mod endorse` - Mod "High Value" endorsement
+- `/mod penalty` - Manual mod penalty
+- `/mod review` - Review anti-gaming flags
 
 ### 7 Workers (via Scheduler)
 
@@ -555,48 +555,48 @@ Event (message/reaction/endorsement)
 ### Pages & Routes
 
 **Public (no login):**
-- `/` — Landing page
-- `/pricing` — Plan comparison
-- `/crypto` — Crypto-community landing page (Phase 3, crypto-first positioning)
-- `/u/[userId]` — Public member profile (score, tier, archetype, badges, contributions)
-- `/s/[serverId]/leaderboard` — Public server leaderboard (7 views)
-- `/waitlist` — Waitlist signup (when `WAITLIST_MODE=on`)
+- `/` - Landing page
+- `/pricing` - Plan comparison
+- `/crypto` - Crypto-community landing page (Phase 3, crypto-first positioning)
+- `/u/[userId]` - Public member profile (score, tier, archetype, badges, contributions)
+- `/s/[serverId]/leaderboard` - Public server leaderboard (7 views)
+- `/waitlist` - Waitlist signup (when `WAITLIST_MODE=on`)
 
 **Docs (10 pages under `/docs`):**
-- `/docs/quickstart` — Getting started
-- `/docs/scoring` — Q·V·I·C explained
-- `/docs/tiers` — The 7-tier system
-- `/docs/archetypes` — The 7 archetypes
-- `/docs/fairness` — Anti-gaming & fairness
-- `/docs/commands` — Slash command reference
-- `/docs/plans` — Plan comparison / limits
-- `/docs/privacy` — Data & privacy
-- `/docs/faq` — Frequently asked questions
-- `/docs/admin` — Admin & setup guide
+- `/docs/quickstart` - Getting started
+- `/docs/scoring` - Q·V·I·C explained
+- `/docs/tiers` - The 7-tier system
+- `/docs/archetypes` - The 7 archetypes
+- `/docs/fairness` - Anti-gaming & fairness
+- `/docs/commands` - Slash command reference
+- `/docs/plans` - Plan comparison / limits
+- `/docs/privacy` - Data & privacy
+- `/docs/faq` - Frequently asked questions
+- `/docs/admin` - Admin & setup guide
 
 **Logged-in Member:**
-- `/dashboard` — Overview: all servers, your standing
-- `/dashboard/settings` — Privacy (opt-out), vacation, export, delete request
-- `/dashboard/[serverId]` — Server-specific: score breakdown, contribution feed
+- `/dashboard` - Overview: all servers, your standing
+- `/dashboard/settings` - Privacy (opt-out), vacation, export, delete request
+- `/dashboard/[serverId]` - Server-specific: score breakdown, contribution feed
 
 **Mod Panel:**
-- `/dashboard/[serverId]/mod` — Anti-gaming flag review queue
-- `/dashboard/[serverId]/mod/flags` — Confirm/dismiss flags with evidence
-- `/dashboard/[serverId]/mod/members` — Member search and drill-down
+- `/dashboard/[serverId]/mod` - Anti-gaming flag review queue
+- `/dashboard/[serverId]/mod/flags` - Confirm/dismiss flags with evidence
+- `/dashboard/[serverId]/mod/members` - Member search and drill-down
 
 **Admin Panel:**
-- `/dashboard/[serverId]/admin` — Server health metrics
-- `/dashboard/[serverId]/admin/config` — Channel types, weights, decay, tiers, roles
-- `/dashboard/[serverId]/admin/billing` — Plan management (Stripe + crypto)
-- `/dashboard/[serverId]/admin/audit` — Immutable audit log
-- `/dashboard/[serverId]/admin/danger` — Score reset (24h delay), bot removal
+- `/dashboard/[serverId]/admin` - Server health metrics
+- `/dashboard/[serverId]/admin/config` - Channel types, weights, decay, tiers, roles
+- `/dashboard/[serverId]/admin/billing` - Plan management (Stripe + crypto)
+- `/dashboard/[serverId]/admin/audit` - Immutable audit log
+- `/dashboard/[serverId]/admin/danger` - Score reset (24h delay), bot removal
 
 **Platform Admin (`/admin`):**
 - Free comps, blocklists, promo codes, analytics
 - Requires `PLATFORM_ADMIN_DISCORD_IDS` env var
 
 **Setup Wizard:**
-- `/setup/[serverId]` — 5-step guided setup:
+- `/setup/[serverId]` - 5-step guided setup:
   1. Channel type assignment
   2. Role mapping
   3. Scoring weights review
@@ -612,47 +612,47 @@ Event (message/reaction/endorsement)
 21 schema files in `packages/db/src/schema/`, using Drizzle ORM against PostgreSQL (Supabase).
 
 ### Core Tables
-- `servers` — Discord guild registrations (id, discordGuildId, name, plan, config, setupComplete)
-- `members` — Discord users (id, discordUserId, username, avatar)
-- `server_members` — Per-server membership (tier, score, vacationMode, optedOut, isMod, isAdmin)
+- `servers` - Discord guild registrations (id, discordGuildId, name, plan, config, setupComplete)
+- `members` - Discord users (id, discordUserId, username, avatar)
+- `server_members` - Per-server membership (tier, score, vacationMode, optedOut, isMod, isAdmin)
 
 ### Scoring Data
-- `contributions` — Every scored message (contentHash, features JSONB, qualityScore, type, voided)
-- `reactions` — Reaction records (reactorTier, weight, isTradingFlagged)
-- `endorsements` — Peer/mod endorsements (endorserTier, type, weight, voided)
-- `score_events` — Score change log (component, delta, reason)
-- `score_history` — Daily snapshots (Q, V, I, C, penalties, totalScore, tier)
+- `contributions` - Every scored message (contentHash, features JSONB, qualityScore, type, voided)
+- `reactions` - Reaction records (reactorTier, weight, isTradingFlagged)
+- `endorsements` - Peer/mod endorsements (endorserTier, type, weight, voided)
+- `score_events` - Score change log (component, delta, reason)
+- `score_history` - Daily snapshots (Q, V, I, C, penalties, totalScore, tier)
 
 ### Anti-Gaming
-- `anti_gaming_flags` — Detection flags (flagType, evidence JSONB, status)
-- `penalties` — Applied penalties (amount, reason, isAutomatic, isReversible)
-- `appeals` — Penalty appeals (reason, status, resolution)
+- `anti_gaming_flags` - Detection flags (flagType, evidence JSONB, status)
+- `penalties` - Applied penalties (amount, reason, isAutomatic, isReversible)
+- `appeals` - Penalty appeals (reason, status, resolution)
 
 ### Recognition
-- `badges` — Earned badges per member
-- `archetypes` — Primary + secondary archetypes
+- `badges` - Earned badges per member
+- `archetypes` - Primary + secondary archetypes
 
 ### Config
-- `channel_configs` — Per-channel scoring profiles
-- `tier_configs` — Custom tier thresholds and role mappings
-- `audit_logs` — Immutable admin/mod action history
+- `channel_configs` - Per-channel scoring profiles
+- `tier_configs` - Custom tier thresholds and role mappings
+- `audit_logs` - Immutable admin/mod action history
 
 ### Billing
-- `subscriptions` — Stripe subscription state
-- `crypto_invoices` — Crypto payment invoices (amount, walletAddress, txHash, status)
-- `promo_codes` — Promotional codes and comps
+- `subscriptions` - Stripe subscription state
+- `crypto_invoices` - Crypto payment invoices (amount, walletAddress, txHash, status)
+- `promo_codes` - Promotional codes and comps
 
 ### Operational
-- `recompute_queue` — Durable score recompute backlog
-- `notifications` — In-app notification history
-- `waitlist` — Server waitlist entries
-- `ops` — Operational tables (job runs, etc.)
+- `recompute_queue` - Durable score recompute backlog
+- `notifications` - In-app notification history
+- `waitlist` - Server waitlist entries
+- `ops` - Operational tables (job runs, etc.)
 
 ### AI (Phase 2)
-- `server_brains` — Per-server AI brain config (about, values, neverRewarded, knowledge, version)
-- `brain_examples` — Teach-by-example memory (content excerpt, verdict, admin note)
-- `ai_scores` — AI judgment cache/audit trail (contentHash, brainVersion, score, reason, model)
-- `member_insights` — AI-generated member analysis reports
+- `server_brains` - Per-server AI brain config (about, values, neverRewarded, knowledge, version)
+- `brain_examples` - Teach-by-example memory (content excerpt, verdict, admin note)
+- `ai_scores` - AI judgment cache/audit trail (contentHash, brainVersion, score, reason, model)
+- `member_insights` - AI-generated member analysis reports
 
 ---
 
@@ -672,8 +672,8 @@ Event (message/reaction/endorsement)
 - `BILLING_ENABLED=true` → enforces plan limits and feature gates
 
 ### Payment Methods
-1. **Stripe** — Standard checkout sessions + webhooks for `checkout.session.completed` and `customer.subscription.*`
-2. **Crypto** — Non-custodial USDC (Ethereum) / USDT (BSC):
+1. **Stripe** - Standard checkout sessions + webhooks for `checkout.session.completed` and `customer.subscription.*`
+2. **Crypto** - Non-custodial USDC (Ethereum) / USDT (BSC):
    - Each invoice uses a unique exact amount (e.g., $19.0037) for one-time tx-hash verification
    - Payments go straight to the project wallet
    - On-chain verification: block timestamp, tx hash uniqueness, amount match
@@ -686,7 +686,7 @@ Event (message/reaction/endorsement)
 
 ---
 
-## 15. AI Judge — Phase 2 "Server Brain"
+## 15. AI Judge - Phase 2 "Server Brain"
 
 ### The Concept
 Every server gets a **brain**: plain-English instructions + example messages that tell a cheap AI model how *that community* defines quality. dcRep ships a master default brain; admins customize theirs with a 2-minute form and by clicking 👍/👎 on real scored messages ("teach by example").
@@ -696,7 +696,7 @@ Every server gets a **brain**: plain-English instructions + example messages tha
 2. **The server brain**: what the server is about, what it values, what earns nothing, plus up to ~20 teach-examples
 3. **The message** (fenced as untrusted data) + context (channel type, is reply, etc.)
 
-The model returns `{ score: 0-100, reason: "one short sentence" }`. The reason is stored — admins see *why* every AI score happened.
+The model returns `{ score: 0-100, reason: "one short sentence" }`. The reason is stored - admins see *why* every AI score happened.
 
 ### Pipeline
 ```
@@ -713,7 +713,7 @@ async worker:
 ```
 
 ### Provider Resolution
-1. **BYOK (Bring Your Own Key)**: Admin provides their own API key for any supported provider. Free on every plan — admin pays their own provider.
+1. **BYOK (Bring Your Own Key)**: Admin provides their own API key for any supported provider. Free on every plan - admin pays their own provider.
 2. **Platform key**: Uses dcRep's Anthropic API key. Paid feature (Community+ plans).
 
 ### Budget Controls
@@ -721,10 +721,10 @@ async worker:
 - In-memory counter refreshed from DB every 25 enqueues
 - When budget exhausted → heuristics stand, AI is silently skipped
 
-### Admin UX — Three Screens
-1. **"Teach your brain"** — What is this server about? What do you value? (chip selector) What should never earn points? Adopt a preset or paste a share-code.
-2. **"Recent judgments"** — Feed of AI-scored messages with 👍/👎 buttons. 20 corrections ≈ a brain that judges like that admin.
-3. **Implicit** — `/endorse` auto-harvests `great` examples; mod-confirmed `fake_helpful` flags harvest `junk` examples.
+### Admin UX - Three Screens
+1. **"Teach your brain"** - What is this server about? What do you value? (chip selector) What should never earn points? Adopt a preset or paste a share-code.
+2. **"Recent judgments"** - Feed of AI-scored messages with 👍/👎 buttons. 20 corrections ≈ a brain that judges like that admin.
+3. **Implicit** - `/endorse` auto-harvests `great` examples; mod-confirmed `fake_helpful` flags harvest `junk` examples.
 
 ### Guardrails
 - Anti-gaming runs before/after the AI and cannot be taught away
@@ -744,7 +744,7 @@ AI judge service is **implemented in shadow mode**. Verdicts are stored in `ai_s
 
 ---
 
-## 16. Edge Cases — All 25 Scenarios
+## 16. Edge Cases - All 25 Scenarios
 
 | # | Scenario | How It's Handled |
 |---|---|---|
@@ -782,7 +782,7 @@ AI judge service is **implemented in shadow mode**. Verdicts are stored in `ai_s
 - Import repo; Root Directory = repository root
 - `vercel.json` builds `@dcrep/web` and outputs `apps/web/.next`
 - Set env vars: `DATABASE_URL`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`, `NEXT_PUBLIC_APP_URL`, Stripe keys if billing on
-- **Do not set `NODE_ENV`** — Vercel manages it
+- **Do not set `NODE_ENV`** - Vercel manages it
 - Add Discord OAuth redirect: `https://<domain>/api/auth/callback/discord`
 
 ### Bot → Fly.io
@@ -797,11 +797,11 @@ AI judge service is **implemented in shadow mode**. Verdicts are stored in `ai_s
 - Register commands: `npm -w @dcrep/bot run register`
 
 ### Keeping It Free
-Leave `BILLING_ENABLED` unset/false. All features unlocked, no member caps. The recompute queue is durable in Postgres — no Redis service required.
+Leave `BILLING_ENABLED` unset/false. All features unlocked, no member caps. The recompute queue is durable in Postgres - no Redis service required.
 
 ---
 
-## 18. Environment Variables — Complete Reference
+## 18. Environment Variables - Complete Reference
 
 | Variable | Required | Description |
 |---|---|---|
@@ -842,7 +842,7 @@ Leave `BILLING_ENABLED` unset/false. All features unlocked, no member caps. The 
 
 ## 19. Security Audit Findings & Fixes
 
-**Audited 2026-07-02.** All 65 unit tests pass. Typecheck passes. No changes were made — findings are documented for the upgrade plan.
+**Audited 2026-07-02.** All 65 unit tests pass. Typecheck passes. No changes were made - findings are documented for the upgrade plan.
 
 ### HIGH Severity
 | # | Finding | Fix Plan |
@@ -870,14 +870,14 @@ Leave `BILLING_ENABLED` unset/false. All features unlocked, no member caps. The 
 ## 20. Market Assessment & Go-To-Market Strategy
 
 ### Market Verdict
-**The wedge is real.** "MEE6 measures noise. dcRep measures signal." No incumbent owns quality-based reputation. But the current moat (regex heuristics for "quality") is thin — the durable version uses LLM evaluation, which incumbents haven't shipped and which is now cheap enough.
+**The wedge is real.** "MEE6 measures noise. dcRep measures signal." No incumbent owns quality-based reputation. But the current moat (regex heuristics for "quality") is thin - the durable version uses LLM evaluation, which incumbents haven't shipped and which is now cheap enough.
 
 ### Why Nobody Responded to the Initial Post
-1. Product is behind a closed-beta waitlist — curious admins can't experience it
+1. Product is behind a closed-beta waitlist - curious admins can't experience it
 2. Not listed where admins look (top.gg, Discord App Directory, discord.bots.gg)
 3. Pitch is a feature ("Q·V·I·C math"), not an outcome ("show me my best members")
 4. Cold start: value appears only after weeks of scoring (the 90-day backfill is the answer)
-5. One post is not a test — realistic validation = 15-20 conversations + 10 design-partner installs
+5. One post is not a test - realistic validation = 15-20 conversations + 10 design-partner installs
 
 ### Distribution Strategy
 1. **Kill manual waitlist** for servers ≤ 500 members
@@ -895,21 +895,21 @@ Leave `BILLING_ENABLED` unset/false. All features unlocked, no member caps. The 
 
 ---
 
-## 21. Full Roadmap — Phases 0 through 4
+## 21. Full Roadmap - Phases 0 through 4
 
-### Phase 0 — Stop-the-bleeding (≈1 week)
+### Phase 0 - Stop-the-bleeding (≈1 week)
 Fix scheduler persistence (R1), move rate limiting to Upstash Redis (S2), waitlist abuse guard (S3), refresh guild permissions (S1), Stripe webhook timestamp tolerance (S4), crypto invoice edge cases (S5/S6/S7/S8), privacy defaults (P1/P2/P3), tier-notification copy bug (R5).
 
-### Phase 1 — Remove adoption friction (weeks 2–4)
+### Phase 1 - Remove adoption friction (weeks 2–4)
 Kill manual waitlist, list bot everywhere, lead with backfill, build viral loop (rich `/profile` embed, weekly top-contributors post), ship "Recognize" tab (mod-candidate shortlist), instrument activation.
 
-### Phase 2 — AI-judged quality "Server Brain" (month 2)
+### Phase 2 - AI-judged quality "Server Brain" (month 2)
 Hybrid scoring (heuristics gate + cheap LLM judge), per-community calibration, batch + budget guard, finish Impact component wiring, eval before shipping (200 hand-labeled messages, ≥80% agreement).
 
-### Phase 3 — Monetization (month 2–3, parallel)
+### Phase 3 - Monetization (month 2–3, parallel)
 Reposition plans around outcomes, targeted landing pages for crypto/dev communities, Stripe first for non-crypto, design-partner program (10 servers, free Pro for 3 months).
 
-### Phase 4 — Scale hardening (>~200 servers)
+### Phase 4 - Scale hardening (>~200 servers)
 Redis/BullMQ-backed recompute queue, batch/cached hot path for messageCreate, Gateway sharding readiness, Postgres partitioning, web app integration tests, staging environment.
 
 ### What NOT to Do
@@ -940,11 +940,11 @@ Structured as: Cold open → 3 problems (sycophancy, favoritism, noise) → The 
 - "Reputation that rewards quality, not noise. That's the whole idea."
 
 ### Post Formulas
-1. **Bait/Viral** — Shocking claim → proof → one-liner close
-2. **Roadmap/Guide** — Problem → "here's everything" → organized sections → closer
-3. **Quote Tweet** — One-line take → context → optional CTA
-4. **News Post** — What happened → why it matters → what it means for you
-5. **Reply** — Max 2-3 sentences, add perspective the original missed
+1. **Bait/Viral** - Shocking claim → proof → one-liner close
+2. **Roadmap/Guide** - Problem → "here's everything" → organized sections → closer
+3. **Quote Tweet** - One-line take → context → optional CTA
+4. **News Post** - What happened → why it matters → what it means for you
+5. **Reply** - Max 2-3 sentences, add perspective the original missed
 
 ### Key Content Phrases
 - "this is probably just the beginning"
@@ -964,7 +964,7 @@ Structured as: Cold open → 3 problems (sycophancy, favoritism, noise) → The 
 ### Why Pure-Function Scoring Packages
 The scoring and anti-gaming logic are pure functions with no I/O. This means:
 - They can be unit-tested without mocking anything
-- Both the bot and web app import the same package — scores can never drift
+- Both the bot and web app import the same package - scores can never drift
 - A/B testing and offline evaluation are trivial (just call the function)
 - Model changes in the AI judge can re-run 200 hand-labeled messages as regression tests
 
@@ -978,10 +978,10 @@ At current scale, a single Fly VM runs everything. An in-memory debounced queue 
 Workspace packages ship TypeScript source (package `main` → `src/*.ts`), so the bot runs under `tsx` in production rather than precompiling every package. This simplifies the monorepo setup and eliminates build-step drift.
 
 ### Why Crypto Before Stripe for Some Audiences
-Crypto/DAO communities actually pay, and they pay in stablecoins. The non-custodial USDC/USDT billing — paid directly to the project wallet, verified on-chain — is the right story for this audience. For non-crypto communities, Stripe should be shown first.
+Crypto/DAO communities actually pay, and they pay in stablecoins. The non-custodial USDC/USDT billing - paid directly to the project wallet, verified on-chain - is the right story for this audience. For non-crypto communities, Stripe should be shown first.
 
 ### Why Closed-Source
-"© 2026 dcRep. All rights reserved. This is a commercial project and is not open source." — The scoring math is transparent (public docs), but the codebase is proprietary to protect the commercial value and prevent direct clones.
+"© 2026 dcRep. All rights reserved. This is a commercial project and is not open source." - The scoring math is transparent (public docs), but the codebase is proprietary to protect the commercial value and prevent direct clones.
 
 ### Why Not Train a Model
 "We never train a model. We brief one." Each scoring call sends locked rules + the server brain + the fenced message. This means:
@@ -1032,10 +1032,10 @@ npm -w @dcrep/web run dev          # web app on http://localhost:3000
 | `npm -w @dcrep/bot run register` | Register slash commands with Discord |
 
 ### Important Notes
-- `.env` ships with `NODE_ENV=development` — don't `source` it into a `next build` shell
+- `.env` ships with `NODE_ENV=development` - don't `source` it into a `next build` shell
 - `next build` sets production itself
-- The bot is a Gateway client (outbound only) — no HTTP ports needed
-- Workspace packages use `src/*.ts` as their entry — no separate build step needed for the bot
+- The bot is a Gateway client (outbound only) - no HTTP ports needed
+- Workspace packages use `src/*.ts` as their entry - no separate build step needed for the bot
 
 ---
 

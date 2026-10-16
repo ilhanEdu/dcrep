@@ -1,4 +1,4 @@
-# Phase 2 Spec — AI-Judged Quality ("Server Brain")
+# Phase 2 Spec - AI-Judged Quality ("Server Brain")
 
 *The concrete build plan for LLM-judged quality scoring with admin-teachable,
 per-server persistent brains, plus on-demand AI member analysis. Written
@@ -30,10 +30,10 @@ We never train a model. We *brief* one. Each scoring call sends:
    is it a reply, was it a help thread).
 
 The model returns `{ score: 0-100, reason: "one short sentence" }`. The reason
-is stored — admins see *why* every AI score happened, which builds trust and
+is stored - admins see *why* every AI score happened, which builds trust and
 makes the teach loop meaningful.
 
-## 3. The brain — data model
+## 3. The brain - data model
 
 New tables (Drizzle, `packages/db`):
 
@@ -87,7 +87,7 @@ messages immediately without rewriting history.
 
 Today: `messageCreate → heuristics → qualityScore → recompute`.
 
-Phase 2 (heuristics stay as the gate — AI is a *refiner*, not a replacement):
+Phase 2 (heuristics stay as the gate - AI is a *refiner*, not a replacement):
 
 ```
 messageCreate
@@ -102,34 +102,34 @@ async worker (existing scheduler/queue infra):
   → queueRecompute(member)                       existing path
 ```
 
-- Scores arrive seconds later via the existing recompute queue — no UX change.
+- Scores arrive seconds later via the existing recompute queue - no UX change.
 - Model: cheapest capable tier (Claude Haiku class). One model for everything.
 - If the AI call fails or budget is exhausted → heuristic score stands. AI is
   always additive, never a point of failure.
 
-## 5. Admin UX — three screens, zero jargon
+## 5. Admin UX - three screens, zero jargon
 
-**Screen 1 — "Teach your brain" (setup, 2 minutes).**
+**Screen 1 - "Teach your brain" (setup, 2 minutes).**
 Part of the admin area (and offered at the end of the setup wizard):
-- *What is this server about?* — one sentence text box
-- *What do you value?* — pick up to 4 chips: Helpful answers · Deep discussion
+- *What is this server about?* - one sentence text box
+- *What do you value?* - pick up to 4 chips: Helpful answers · Deep discussion
   · Research & sources · Humor & culture · Support & kindness · Builds & code
   · Creativity
-- *What should never earn points?* — optional text box
-- *Anything the AI should know?* — optional notes box ("our inside slang…")
+- *What should never earn points?* - optional text box
+- *Anything the AI should know?* - optional notes box ("our inside slang…")
 - **Adopt a preset** button: start from "dcRep default", "Crypto community",
   "Dev/support community", or *paste a share-code from another server*, then
   edit on top. (A share-code is just an export of `server_brains` +
-  curated examples — trivially portable.)
+  curated examples - trivially portable.)
 
-**Screen 2 — "Recent judgments" (the teach loop).**
+**Screen 2 - "Recent judgments" (the teach loop).**
 A feed of recently AI-scored messages: excerpt, score, the AI's one-line
-reason, and two buttons — **👍 Deserved more** / **👎 Deserved less** — plus an
+reason, and two buttons - **👍 Deserved more** / **👎 Deserved less** - plus an
 optional "tell the AI why" one-liner. Each click writes a `brain_examples` row
 and bumps `brain_version`. Cap displayed backlog at ~50; that's all an admin
 needs. Twenty corrections ≈ a brain that judges like that admin.
 
-**Screen 3 — nothing.** Implicit teaching is automatic: `/endorse` on a
+**Screen 3 - nothing.** Implicit teaching is automatic: `/endorse` on a
 message harvests it as a `great` example; a mod-confirmed `fake_helpful` flag
 harvests a `junk` example. The brain improves even if the admin never opens
 Screen 2. (Auto-harvested examples are capped and rotated so manual ones
@@ -138,7 +138,7 @@ always win.)
 ## 6. Guardrails (non-negotiable)
 
 - **Locked invariants live outside the brain.** Anti-gaming detection, dup
-  voids, flood decay, penalties — all run before/after the AI and cannot be
+  voids, flood decay, penalties - all run before/after the AI and cannot be
   taught away. The brain steers *what quality means*, never *whether gaming
   is allowed*.
 - **Prompt-injection defense.** Member messages are untrusted input: fenced in
@@ -165,7 +165,7 @@ per judgment round-trip on a cheap model.
 
 Gating:
 - **Free plan:** heuristic scoring only (current behavior). The upsell line is
-  clean and honest: *"AI-judged quality — the bot actually reads what your
+  clean and honest: *"AI-judged quality - the bot actually reads what your
   members write."*
 - **Community ($19):** AI judging with a monthly judgment budget (e.g. 10k
   msgs); over budget → heuristics until reset. Budget bar visible in admin.
@@ -174,31 +174,31 @@ Gating:
 - Platform kill-switch env (`AI_JUDGE_ENABLED`) + per-server toggle.
 - Beta: run YOUR server + design partners on a free-tier/cheap key to tune
   prompts before charging anyone. Don't ship the paid feature on a free API
-  tier — rate limits and ToS make it a time bomb.
+  tier - rate limits and ToS make it a time bomb.
 
 ## 8. AI member insight ("analyze this user")
 
 Mod/admin asks, from a member's row in the dashboard (or `/insight @user`):
-**"Analyze this member."** We already store their contributions — the AI reads
+**"Analyze this member."** We already store their contributions - the AI reads
 them and returns a structured one-pager:
 
-- **Summary** — two sentences: who this member is in this community
-- **Strengths** — what they actually contribute (with 2–3 quoted excerpts)
-- **Patterns** — when active, where, question-asker vs answerer, tone
-- **Concerns** — low-effort streaks, flag history, gaming-adjacent behavior
-- **Recommendation** — one of: *promote-ready · solid · watch · review*
+- **Summary** - two sentences: who this member is in this community
+- **Strengths** - what they actually contribute (with 2–3 quoted excerpts)
+- **Patterns** - when active, where, question-asker vs answerer, tone
+- **Concerns** - low-effort streaks, flag history, gaming-adjacent behavior
+- **Recommendation** - one of: *promote-ready · solid · watch · review*
   (+ why), tied into the Recognize page as a "Get AI insight" button
 
 Implementation:
 - Input: last 30 days of that member's stored contributions (this is the
-  window where raw text exists — the retention worker anonymizes older
+  window where raw text exists - the retention worker anonymizes older
   content, and we do **not** weaken that for this feature), plus their score
   components, endorsements received, flags, and tier history (those exist
   beyond 30 days and give the long-term picture).
 - Output stored in `member_insights` (so repeated views are free), regenerate
   button rate-limited (e.g. 1/member/day), ~$0.02–0.05 per report on a cheap
   model with a mid-size context.
-- **Privacy rules:** opted-out members return "this member has opted out" —
+- **Privacy rules:** opted-out members return "this member has opted out" -
   no report, ever. Reports are visible to mods/admins of that server only,
   never public, never in exports of other members. The docs/privacy page
   gets a section stating that mods can generate AI summaries of public
@@ -213,25 +213,25 @@ Implementation:
 3. **Shadow mode** (1–2 weeks): AI scores are computed and stored but don't
    affect Q. Admin dashboard shows "heuristic vs AI" side by side. Flip the
    blend on per-server once it looks right.
-4. Keep the offline harness in `packages/scoring` — pure-function design makes
+4. Keep the offline harness in `packages/scoring` - pure-function design makes
    A/B trivial, and every future prompt/model change re-runs the same 200
    labels as a regression test.
 
 ## 10. Build order (~3 weeks)
 
-**Week 1 — the judge.**
+**Week 1 - the judge.**
 Schema (4 tables) + migration · prompt template with locked rules + brain
 slots + fencing · `packages/ai-judge` (pure: brain + message → score/reason,
 mockable) · bot worker + cache + budget counter · shadow mode. *Milestone:
 AI scores appearing in DB for your own server.*
 
-**Week 2 — the brain UX.**
+**Week 2 - the brain UX.**
 Teach-your-brain form (+ setup-wizard step) · Recent-judgments feed with 👍/👎
 · implicit harvesting from endorse/flag · presets + share-codes · budget bar.
 *Milestone: you coach your server's brain to 20 examples and watch judgments
 shift.*
 
-**Week 3 — insights + launch.**
+**Week 3 - insights + launch.**
 Member insight generation + report UI + Recognize integration + privacy copy ·
 eval run (§9) · blend flip for design partners · pricing-page + docs update ·
 announcement. *Milestone: first design partner says "it scored our people the
@@ -239,11 +239,11 @@ way I would."*
 
 ## 11. What we deliberately did NOT include
 
-- Fine-tuning or self-hosted models — briefing beats training at this scale,
+- Fine-tuning or self-hosted models - briefing beats training at this scale,
   and swapping model vendors stays a one-line change.
-- Free-form prompt editing for admins — it's a footgun (injection, drift,
+- Free-form prompt editing for admins - it's a footgun (injection, drift,
   support burden). The form + examples cover 95% of intent safely.
-- AI moderation/auto-punishment — the AI judges *quality*, humans judge
+- AI moderation/auto-punishment - the AI judges *quality*, humans judge
   *people*. Insights inform mods; they never act alone.
-- Real-time scoring — seconds-later async is invisible to users and 10x
+- Real-time scoring - seconds-later async is invisible to users and 10x
   cheaper.

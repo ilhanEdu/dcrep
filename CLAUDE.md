@@ -1,13 +1,13 @@
-# dcRep — agent instructions
+# dcRep - agent instructions
 
 ## AWS Guidance
 
 > Source: [aws/agent-toolkit-for-aws](https://github.com/aws/agent-toolkit-for-aws/blob/main/rules/aws-agent-rules.md),
 > installed 2026-08-05 during Agent Toolkit setup. Vendor guidance, not
-> project-authored — treat it as advisory and defer to explicit user
+> project-authored - treat it as advisory and defer to explicit user
 > instruction where the two conflict.
 
-- Prefer the AWS MCP Server for AWS interactions — it provides sandboxed
+- Prefer the AWS MCP Server for AWS interactions - it provides sandboxed
   execution, observability, and audit logging. If unavailable, use the
   AWS CLI directly.
 - Before starting a task, check whether a relevant AWS skill is available.
@@ -37,9 +37,9 @@
 - **Hosting.** Web app deploys to AWS via SST ([sst.config.ts](./sst.config.ts),
   runbook in [docs/deployment/AWS_DEPLOYMENT.md](./docs/deployment/AWS_DEPLOYMENT.md)). SST is Pulumi-based
   infrastructure-as-code, which satisfies the IaC rule above; do not replace it
-  with ad-hoc CLI provisioning. The Discord bot stays on Fly.io — it is an
+  with ad-hoc CLI provisioning. The Discord bot stays on Fly.io - it is an
   always-on Gateway websocket client and does not belong on Lambda.
-- **Regions.** Supabase runs in **`ap-northeast-1`** (Tokyo) — confirm from the
+- **Regions.** Supabase runs in **`ap-northeast-1`** (Tokyo) - confirm from the
   `DATABASE_URL` host, which carries the region, rather than from memory. Both
   compute tiers sit next to it: the Lambda (`sst.config.ts`) and the Discord bot
   (`fly.toml`, region `nrt`). This file previously claimed Supabase was in

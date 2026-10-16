@@ -18,7 +18,7 @@
 - Use numbered lists: 1/ 2/ 3/ (not 1. 2. 3.)
 - Code blocks for prompts, commands, technical content
 - [ BRACKETS ] for structured data: [ WHAT I GAVE IT ], [ TIME ], [ COST ]
-- `—` em dash for pauses, not `--`
+- ` - ` em dash for pauses, not `--`
 ---
  
 ## POST TYPES & FORMULAS
@@ -43,11 +43,11 @@ The [topic] roadmap no one puts in one place (all free)
  
 most people [common mistake]. here's a structured path:
  
-— SECTION 1 —
+- SECTION 1 -
 1/ resource: link
 2/ resource: link
  
-— SECTION 2 —
+- SECTION 2 -
 3/ resource: link
 ```
  
@@ -148,7 +148,7 @@ Used for short viral hooks. Always starts with "POV:"
 ### How-to + Authority:
 - "HOW TO [action] AND [result] IN [timeframe] (full guide)"
 - "the only guide you actually need"
-- "everything you need to [goal] — and why [reason]"
+- "everything you need to [goal] - and why [reason]"
 ### Provocative:
 - "[company] just did something no one has ever done"
 - "most people are doing X wrong. here's why"
@@ -197,8 +197,8 @@ Red text for weaknesses, green for strengths when creating HTML tables.
 - No "that" after "said/know/think" in casual writing
 - "whoever builds X first" not "who will build X first"
 - Dollar sign before number: $5k not 5k$
-- "the reality?" standalone as a dramatic pause — works
-- Em dash (—) for pauses, not hyphens (-)
+- "the reality?" standalone as a dramatic pause - works
+- Em dash ( - ) for pauses, not hyphens (-)
 ---
  
 ## ARTICLE TEMPLATES
@@ -210,15 +210,15 @@ subtitle explaining what's inside
 [shocking stat or fact]
 [embed tweet from official account]
  
-1/ WHY [PRODUCT] — what makes it different
+1/ WHY [PRODUCT] - what makes it different
    - comparison table
    - key features
    
-2/ INSTALLATION — step by step with code blocks
+2/ INSTALLATION - step by step with code blocks
    - terminal path
    - easy path (wrapper)
  
-3/ REAL USE CASES — 2-3 examples with:
+3/ REAL USE CASES - 2-3 examples with:
    [ WHAT I GAVE IT ]
    [ PROMPT I USED ] (code block)
    [ WHAT IT DELIVERED ]
@@ -240,12 +240,12 @@ subtitle explaining what's inside
 TITLE (problem + solution)
 "most people [mistake]. here's everything in one place"
  
-— SECTION 1 —
+- SECTION 1 -
 1/ resource + link
 2/ resource + link
 [transition line]
  
-— SECTION 2 —
+- SECTION 2 -
 [repeat]
  
 CLOSER: "your $500 course covered 20% of this"
@@ -326,8 +326,8 @@ CapCut, Vugola, Postiz, StockX, Chrono24
 - Hashtags = dead (3+ triggers spam filters)
 - External links cut reach ~50%
 ### Agency Structure:
-- Type 1: Content (posts, quotes, articles) — medium/large KOLs
-- Type 2: Support/Active (likes, comments, RT) — small KOLs
+- Type 1: Content (posts, quotes, articles) - medium/large KOLs
+- Type 2: Support/Active (likes, comments, RT) - small KOLs
 - Agency markup: 20-30% on KOL rates
 - Manager markup: ~10%
 - Pricing: large KOL $300+, medium $100-500

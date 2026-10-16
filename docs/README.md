@@ -7,8 +7,8 @@ Engineering documentation. Product and brand material lives in
 
 | Document | What it covers |
 |---|---|
-| [DCREP_CHEATSHEET.md](DCREP_CHEATSHEET.md) | Fast recall — pitch, scoring formula, pricing, objections |
-| [dcRep_MASTER_FILE.md](dcRep_MASTER_FILE.md) | The long version — schema, edge cases, env vars, roadmap |
+| [DCREP_CHEATSHEET.md](DCREP_CHEATSHEET.md) | Fast recall - pitch, scoring formula, pricing, objections |
+| [dcRep_MASTER_FILE.md](dcRep_MASTER_FILE.md) | The long version - schema, edge cases, env vars, roadmap |
 
 ## Deployment
 
@@ -17,7 +17,7 @@ Engineering documentation. Product and brand material lives in
 | [deployment/DEPLOYMENT.md](deployment/DEPLOYMENT.md) | General deploy guide |
 | [deployment/AWS_DEPLOYMENT.md](deployment/AWS_DEPLOYMENT.md) | SST/AWS runbook for the web app |
 
-The Discord bot deploys separately to Fly.io — it is an always-on Gateway
+The Discord bot deploys separately to Fly.io - it is an always-on Gateway
 websocket client, so it does not belong on Lambda. See [`../fly.toml`](../fly.toml).
 
 ## Specs and plans
@@ -32,7 +32,7 @@ websocket client, so it does not belong on Lambda. See [`../fly.toml`](../fly.to
 ## Repository layout
 
 ```
-apps/bot        Discord bot — owns scoring, anti-gaming, roles, workers
+apps/bot        Discord bot - owns scoring, anti-gaming, roles, workers
 apps/web        Next.js dashboard + public profiles
 packages/db     Drizzle schema, queries, migrations
 packages/scoring, anti-gaming, ai-judge, shared    pure logic, unit-tested

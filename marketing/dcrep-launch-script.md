@@ -1,4 +1,4 @@
-# dcRep — launch announcement script
+# dcRep - launch announcement script
 
 Format: presentation / screen-recording voiceover. ~3 minutes.
 Brackets = what's on screen. Plain text = what you say.
@@ -6,7 +6,7 @@ Read it out loud once before recording. If a line feels written, not spoken, cut
 
 ---
 
-## 0 — cold open (0:00–0:15)
+## 0 - cold open (0:00–0:15)
 
 [Black screen. White text fades in, one line at a time, matching your voice.]
 
@@ -20,9 +20,9 @@ that's not a healthy community. that's a room full of people guessing what the t
 
 ---
 
-## 1 — problem one: sycophancy (0:15–0:55)
+## 1 - problem one: sycophancy (0:15–0:55)
 
-[On screen: title card — "problem 1: everyone agrees"]
+[On screen: title card - "problem 1: everyone agrees"]
 
 here's the thing nobody says out loud.
 
@@ -36,15 +36,15 @@ you end up with a community that looks alive and is actually hollow. lots of yes
 
 ---
 
-## 2 — problem two: favoritism (0:55–1:30)
+## 2 - problem two: favoritism (0:55–1:30)
 
-[Title card — "problem 2: who you know > what you say"]
+[Title card - "problem 2: who you know > what you say"]
 
 second problem. favoritism.
 
 a lot of "reputation" in discord isn't earned inside the server at all. it's borrowed from somewhere else.
 
-[On screen: simple diagram — User A (big role in Server X) ↔ User B, arrow labeled "scratch my back."]
+[On screen: simple diagram - User A (big role in Server X) ↔ User B, arrow labeled "scratch my back."]
 
 someone has a big role in another server. an exchange, a bigger community, whatever. so people here treat them well, boost them, hand them access, hoping it pays off somewhere down the line.
 
@@ -52,13 +52,13 @@ it's a back-scratching network. the points go to the well-connected, not the peo
 
 ---
 
-## 3 — problem three: noise buries signal (1:30–2:05)
+## 3 - problem three: noise buries signal (1:30–2:05)
 
-[Title card — "problem 3: gm × 10,000"]
+[Title card - "problem 3: gm × 10,000"]
 
 third one, and this is the one everyone feels.
 
-[On screen: fast scroll through a channel — "gm", "gm", "wagmi", "gm fam", "🚀🚀🚀", endless.]
+[On screen: fast scroll through a channel - "gm", "gm", "wagmi", "gm fam", "🚀🚀🚀", endless.]
 
 the loudest people aren't the most useful. they're just the loudest.
 
@@ -72,7 +72,7 @@ we built reputation backwards. we reward volume and call it contribution.
 
 ---
 
-## 4 — the turn (2:05–2:20)
+## 4 - the turn (2:05–2:20)
 
 [Screen goes quiet. One line.]
 
@@ -86,7 +86,7 @@ that's why we built dcRep.
 
 ---
 
-## 5 — what dcRep is (2:20–2:40)
+## 5 - what dcRep is (2:20–2:40)
 
 [Screen recording starts: dcrep.xyz landing, then a member profile with a score.]
 
@@ -96,9 +96,9 @@ a passive bot reads your community and gives every member a score from 0 to 1000
 
 ---
 
-## 6 — how it fixes each problem (2:40–3:25)
+## 6 - how it fixes each problem (2:40–3:25)
 
-[Screen recording: the scoring breakdown page — Q / V / I / C.]
+[Screen recording: the scoring breakdown page - Q / V / I / C.]
 
 the score has four parts. quality, value, impact, consistency.
 
@@ -122,7 +122,7 @@ put it together and the leaderboard finally shows the truth. the people doing th
 
 ---
 
-## 7 — close (3:25–3:45)
+## 7 - close (3:25–3:45)
 
 [Screen recording: dcrep.xyz, the live badge / "status: live".]
 

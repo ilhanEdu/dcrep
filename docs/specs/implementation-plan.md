@@ -1,4 +1,4 @@
-# dcRep — Full Implementation Plan
+# dcRep - Full Implementation Plan
 
 > Building a Discord reputation scoring system from the source-of-truth specification (24 pages, 18 sections).
 
@@ -282,13 +282,13 @@ notifications (id, server_member_id FK, type ENUM, title, body, read, data JSONB
 
 | # | Task | Files |
 |---|---|---|
-| 4.1 | **Event: messageCreate** — Process new messages: feature extraction (length, structure, code blocks, links, channel), content hash, quality scoring, spam burst check, duplicate check, channel flooding check. Store as Contribution Object. | `apps/bot/src/events/messageCreate.ts` |
-| 4.2 | **Event: messageDelete** — Void all contribution objects for that message, retroactively adjust score | `apps/bot/src/events/messageDelete.ts` |
-| 4.3 | **Event: messageUpdate** — Re-score within 5-min window only, update stored text beyond 5-min, no quality re-score | `apps/bot/src/events/messageUpdate.ts` |
-| 4.4 | **Event: messageReactionAdd** — Record reaction with reactor's tier weight, trigger reaction-trading detection | `apps/bot/src/events/messageReactionAdd.ts` |
-| 4.5 | **Event: messageReactionRemove** — Remove validation weight retroactively | `apps/bot/src/events/messageReactionRemove.ts` |
-| 4.6 | **Events: threadCreate, threadMembersUpdate** — Track thread engagement, "sparked discussion" bonus, solved markers | `apps/bot/src/events/thread*.ts` |
-| 4.7 | **Events: guildMemberAdd/Remove/Update** — Member tracking, role sync, inactive marking | `apps/bot/src/events/guildMember*.ts` |
+| 4.1 | **Event: messageCreate** - Process new messages: feature extraction (length, structure, code blocks, links, channel), content hash, quality scoring, spam burst check, duplicate check, channel flooding check. Store as Contribution Object. | `apps/bot/src/events/messageCreate.ts` |
+| 4.2 | **Event: messageDelete** - Void all contribution objects for that message, retroactively adjust score | `apps/bot/src/events/messageDelete.ts` |
+| 4.3 | **Event: messageUpdate** - Re-score within 5-min window only, update stored text beyond 5-min, no quality re-score | `apps/bot/src/events/messageUpdate.ts` |
+| 4.4 | **Event: messageReactionAdd** - Record reaction with reactor's tier weight, trigger reaction-trading detection | `apps/bot/src/events/messageReactionAdd.ts` |
+| 4.5 | **Event: messageReactionRemove** - Remove validation weight retroactively | `apps/bot/src/events/messageReactionRemove.ts` |
+| 4.6 | **Events: threadCreate, threadMembersUpdate** - Track thread engagement, "sparked discussion" bonus, solved markers | `apps/bot/src/events/thread*.ts` |
+| 4.7 | **Events: guildMemberAdd/Remove/Update** - Member tracking, role sync, inactive marking | `apps/bot/src/events/guildMember*.ts` |
 | 4.8 | **Slash Commands**: All 15 commands per spec (/profile, /leaderboard, /endorse, /myrep, /rep, /appeal, /vacation, /opt-out, /modflag, /mod endorse, /mod penalty, /mod review, /admin config, /admin status) with proper permission guards | `apps/bot/src/commands/` |
 | 4.9 | **Role Sync Worker**: When tier changes, update Discord roles; handle permission errors gracefully | `apps/bot/src/utils/role-sync.ts` |
 | 4.10 | **DM Notification System**: Tier change DMs, penalty DMs, endorsement DMs. Batch if 5+ DMs/day into single daily summary | `apps/bot/src/utils/dm-notifier.ts` |

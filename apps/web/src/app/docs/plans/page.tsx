@@ -48,7 +48,6 @@ export default function Plans() {
       </p>
 
       <div className="docs-callout">
-        <span>💡</span>
         <span>See the live <a href="/pricing">pricing page</a> for the current comparison and to get started.</span>
       </div>
 
