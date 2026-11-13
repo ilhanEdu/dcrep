@@ -16,7 +16,7 @@
 | AWS | Deploy path is written (`sst.config.ts`, runbook, `deploy.yml`) but the login session is expired and no deploy is confirmed | `aws sts get-caller-identity` |
 | Typecheck | 13 of 13 tasks pass | `npm run typecheck` |
 | Tests | 135 pass. 48 DB integration tests skipped (no `TEST_DATABASE_URL`) | `npm test` |
-| Load test | Never run | `fly.toml` comment says so |
+| Load test | Run locally only, see Phase 1 | `apps/bot/scripts/load-ingest.ts` |
 
 ### July audit items: fixed vs open
 
@@ -42,9 +42,19 @@ Needs the owner: `aws login`, secret values (typed in their own terminal), GoDad
 
 ## Phase 1: finish and prove the engine
 
-1. Wire the 3 missing Impact inputs, with tests.
-2. Run the DB integration suite against a throwaway database.
-3. Load test bot ingest (target and result recorded in this file).
+1. Wire the Impact inputs, with tests. Done: all five signals are recorded (`packages/db/src/queries/impact.ts`).
+2. Run the DB integration suite against a throwaway database. Done: 53 of 53 pass.
+3. Load test bot ingest. Done 2026-11-13 with `apps/bot/scripts/load-ingest.ts`: real handler, real limiter, 5 guilds x 400 members, 10 s per step, local Postgres 16.
+
+   | Offered msg/s | Sent | Scored | Shed | Errors | p50 ms | p95 ms | p99 ms |
+   |---|---|---|---|---|---|---|---|
+   | 25 | 250 | 250 | 0 | 0 | 5 | 11 | 15 |
+   | 50 | 500 | 500 | 0 | 0 | 4 | 5 | 8 |
+   | 100 | 1000 | 1000 | 0 | 0 | 3 | 4 | 6 |
+   | 200 | 2000 | 2000 | 0 | 0 | 3 | 5 | 6 |
+   | 400 | 4000 | 4000 | 0 | 0 | 4 | 7 | 9 |
+
+   Limits of this test: the database was on the same machine, so network round trips to Supabase are not included, steps were 10 s, and no Discord gateway was involved. It shows the handler and queries are not the bottleneck up to 400 msg/s; it does not show what the Fly machine does against Supabase. Repeat from the Fly region against a staging database before trusting a production number.
 4. Run the `pre-launch-checks` security pass and fix what it finds.
 5. AI judge: label an eval set from the 195 real contributions, measure agreement, then decide on blend.
 
