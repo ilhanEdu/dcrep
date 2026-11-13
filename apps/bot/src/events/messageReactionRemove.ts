@@ -4,7 +4,7 @@
  */
 
 import type { MessageReaction, PartialMessageReaction, PartialUser, User } from 'discord.js';
-import { db, removeReaction, resolveContext } from '@dcrep/db';
+import { db, removeBookmark, removeReaction, resolveContext } from '@dcrep/db';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { queueRecompute } from '../services/score-service.js';
 
@@ -26,4 +26,10 @@ export async function onMessageReactionRemove(
     full.emoji.name ?? full.emoji.toString(),
   );
   if (authorId) queueRecompute(authorId);
+
+  // § Impact — taking a 🔖 back removes the save.
+  if (full.emoji.name === '🔖') {
+    const unsaved = await removeBookmark(db, full.message.id, serverMember.id);
+    if (unsaved) queueRecompute(unsaved);
+  }
 }

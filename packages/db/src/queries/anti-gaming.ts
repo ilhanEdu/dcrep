@@ -151,6 +151,96 @@ export async function reactionEventsForPair(
 }
 
 /**
+ * Servers worth sweeping — those with reaction activity inside the window.
+ *
+ * Scanning every registered server would spend the whole sweep on servers that
+ * are dormant or still in setup, which by definition cannot contain a live ring.
+ */
+export async function activeServerIds(
+  db: Database,
+  limit = 500,
+  sinceHours = 72,
+): Promise<string[]> {
+  const since = new Date(Date.now() - sinceHours * 3_600_000);
+  const rows = await db
+    .selectDistinct({ serverId: serverMembers.serverId })
+    .from(reactions)
+    .innerJoin(contributions, eq(reactions.contributionId, contributions.id))
+    .innerJoin(serverMembers, eq(contributions.serverMemberId, serverMembers.id))
+    .where(gte(reactions.createdAt, since))
+    .limit(limit);
+  return rows.map((r) => r.serverId);
+}
+
+/**
+ * Every reactor→author edge in a server within the window.
+ *
+ * Pairwise trading is detectable from one pair's history, but a rotating ring
+ * (A→B→C→A) is never mutual between any single pair — it is only visible in the
+ * whole graph. This is the read behind that scan.
+ *
+ * Bounded: a busy server's 72h reaction log is large, and the ring detector is
+ * superlinear in edges. The newest `limit` rows are the ones a live ring is
+ * operating in; an older ring will already have been caught by an earlier sweep.
+ */
+export async function recentServerReactionEvents(
+  db: Database,
+  serverId: string,
+  sinceHours: number,
+  limit = 20_000,
+): Promise<PairReactionEvent[]> {
+  const since = new Date(Date.now() - sinceHours * 3_600_000);
+  return db
+    .select({
+      reactorId: reactions.reactorServerMemberId,
+      authorId: contributions.serverMemberId,
+      at: reactions.createdAt,
+    })
+    .from(reactions)
+    .innerJoin(contributions, eq(reactions.contributionId, contributions.id))
+    .innerJoin(serverMembers, eq(contributions.serverMemberId, serverMembers.id))
+    .where(and(eq(serverMembers.serverId, serverId), gte(reactions.createdAt, since)))
+    .orderBy(desc(reactions.createdAt))
+    .limit(limit);
+}
+
+/**
+ * Trading-flag every reaction exchanged *within* a group, in any direction.
+ *
+ * The pair version below is this with a group of two; a detected ring needs the
+ * general case. Reactions the group gave to outsiders are untouched — only the
+ * edges inside the loop are the fabricated ones.
+ */
+export async function flagTradingReactionsAmong(
+  db: Database,
+  memberIds: string[],
+  sinceHours: number,
+): Promise<string[]> {
+  if (memberIds.length < 2) return [];
+  const since = new Date(Date.now() - sinceHours * 3_600_000);
+  const contribIds = await db
+    .select({ id: contributions.id })
+    .from(contributions)
+    .where(inArray(contributions.serverMemberId, memberIds));
+  if (contribIds.length === 0) return [];
+
+  await db
+    .update(reactions)
+    .set({ isTradingFlagged: true })
+    .where(
+      and(
+        inArray(
+          reactions.contributionId,
+          contribIds.map((c) => c.id),
+        ),
+        inArray(reactions.reactorServerMemberId, memberIds),
+        gte(reactions.createdAt, since),
+      ),
+    );
+  return [...new Set(memberIds)];
+}
+
+/**
  * Mark every reaction exchanged between the pair (either direction, within the
  * window) as trading-flagged so recompute weights them at 0.1. Returns the two
  * member ids whose scores should be recomputed.
@@ -399,20 +489,26 @@ export interface AuthoredMessageRow {
   at: Date;
 }
 
-/** A member's recent message texts within the window (for similarity checks). */
 /**
  * Cap on how many prior messages the duplicate check compares against.
  *
  * The caller runs an O(n) cosine over this set on *every* message its author
  * sends, so an unbounded 7-day window meant a prolific member paid a cost that
  * grew with their own activity — the people the product most wants to keep are
- * the ones it punished. Comparing against the most recent N is equivalent in
- * practice: a copy-paste repeat lands near its source in time, and a member who
- * has posted more than N distinct messages in a week is not the case this
- * detector exists for.
+ * the ones it punished.
+ *
+ * The cap counts *distinct* content, not messages. Capping raw messages made
+ * the detector evadable by volume: a farm posting 600 near-identical messages a
+ * week pushed its own earlier copies out of a 500-message window, so the
+ * repetition became invisible precisely as it got worse. Deduplicating by
+ * content hash first means the bound is on how much *variety* a member has
+ * produced — a genuine high-volume contributor writes hundreds of different
+ * things and stays well inside it, while a farm cycling twenty templates
+ * occupies twenty slots no matter how many times it posts them.
  */
 export const DUPLICATE_SCAN_LIMIT = 500;
 
+/** A member's recent distinct message texts within the window. */
 export async function recentAuthoredMessages(
   db: Database,
   serverMemberId: string,
@@ -420,25 +516,29 @@ export async function recentAuthoredMessages(
   limit: number = DUPLICATE_SCAN_LIMIT,
 ): Promise<AuthoredMessageRow[]> {
   const since = new Date(Date.now() - windowDays * 86_400_000);
-  const rows = await db
-    .select({
-      id: contributions.messageDiscordId,
-      content: contributions.content,
-      at: contributions.scoredAt,
-    })
-    .from(contributions)
-    .where(
-      and(
-        eq(contributions.serverMemberId, serverMemberId),
-        eq(contributions.voided, false),
-        gte(contributions.scoredAt, since),
-      ),
-    )
-    .orderBy(desc(contributions.scoredAt))
-    .limit(limit);
+  // DISTINCT ON keeps the newest row per content hash; the outer query then
+  // orders those by recency and takes the newest `limit` distinct texts.
+  const rows = (await db.execute(sql`
+    select id, content, at from (
+      select distinct on (content_hash)
+             message_discord_id as id,
+             content,
+             scored_at as at
+        from contributions
+       where server_member_id = ${serverMemberId}
+         and voided = false
+         and content is not null
+         and scored_at >= ${since.toISOString()}::timestamptz
+       order by content_hash, scored_at desc
+    ) distinct_texts
+    order by at desc
+    limit ${limit}
+  `)) as unknown as { id: string; content: string | null; at: string | Date }[];
   return rows
-    .filter((r): r is { id: string; content: string; at: Date } => r.content !== null)
-    .map((r) => ({ id: r.id, content: r.content, at: r.at }));
+    .filter((r): r is { id: string; content: string; at: string | Date } => r.content !== null)
+    // Raw SQL returns timestamps as strings; the detector does date arithmetic
+    // on these, and `new Date(aDate)` is a safe no-op for the already-parsed case.
+    .map((r) => ({ id: r.id, content: r.content, at: new Date(r.at) }));
 }
 
 /** Void a single contribution by its message id (e.g. a detected duplicate). */
@@ -556,6 +656,8 @@ export async function bumpThreadEngagement(
     threadReplies: (f.threadReplies ?? 0) + 1,
     distinctRepliers: repliers.size,
     replierIds: [...repliers],
+    // Feeds Impact longevity (see recompute). The author's own replies don't count.
+    ...(replierServerMemberId !== c.authorId ? { lastEngagedAt: new Date().toISOString() } : {}),
   };
   await db.update(contributions).set({ features: updated }).where(eq(contributions.id, c.id));
   return c.authorId;

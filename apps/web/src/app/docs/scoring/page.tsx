@@ -66,6 +66,20 @@ Score (0–1000) = clamp( Base × 10 − penalties , 0 , 1000 )`}</code></pre>
         discussion, get meaningful replies, reach a wide thread, or resolve a question. A help-channel
         answer that ends up marking a thread solved is a strong impact signal.
       </p>
+      <table className="docs-table">
+        <thead><tr><th>Signal</th><th>How it is recorded</th></tr></thead>
+        <tbody>
+          <tr><td>Reply</td><td>Another member replies to the message</td></tr>
+          <tr><td>Cross-reference</td><td>Another member links the message from a different channel</td></tr>
+          <tr><td>Bookmark</td><td>Two or more other members react with 🔖</td></tr>
+          <tr><td>Solved</td><td>The member who opened a help thread reacts ✅ on one answer</td></tr>
+          <tr><td>Longevity</td><td>Someone still engages with the message 7 days after it was posted</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Each signal counts distinct other members. Your own replies, links, bookmarks and ✅ never
+        count, and a thread has one solved answer.
+      </p>
 
       <h2>4. Consistency — 15%</h2>
       <p>

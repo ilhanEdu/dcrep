@@ -1,7 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import type { PlatformStats } from '@dcrep/db';
+import type { CohortFunnel, PlatformStats } from '@dcrep/db';
+import { Traffic, type TrafficProps } from './Traffic';
+import { Health, type HealthProps } from './Health';
+
+/** Human labels for the activation stages, in funnel order. */
+const STAGE_LABELS: Record<string, string> = {
+  server_registered: 'Installed',
+  server_approved: 'Approved',
+  setup_completed: 'Setup done',
+  backfill_completed: 'Backfilled',
+  checkout_started: 'Checkout',
+  plan_activated: 'Paid',
+};
 
 interface ServerRow {
   id: string;
@@ -63,8 +75,8 @@ async function post(url: string, body: unknown): Promise<{ ok: boolean; error?: 
   return { ok: res.ok, error: d.error };
 }
 
-export function AdminDashboard({ servers, promos, invoices, waitlist, stats, alertConfigured }: { servers: ServerRow[]; promos: PromoRow[]; invoices: InvoiceRow[]; waitlist: WaitlistRow[]; stats: PlatformStats; alertConfigured: boolean }) {
-  const [tab, setTab] = useState<'overview' | 'servers' | 'waitlist' | 'promos' | 'payments'>('overview');
+export function AdminDashboard({ servers, promos, invoices, waitlist, stats, alertConfigured, funnel, traffic, health }: { servers: ServerRow[]; promos: PromoRow[]; invoices: InvoiceRow[]; waitlist: WaitlistRow[]; stats: PlatformStats; alertConfigured: boolean; funnel: CohortFunnel; traffic: TrafficProps; health: HealthProps }) {
+  const [tab, setTab] = useState<'overview' | 'traffic' | 'health' | 'servers' | 'waitlist' | 'promos' | 'payments'>('overview');
   const tabStyle = (a: boolean): React.CSSProperties => ({ padding: '8px 16px', cursor: 'pointer', fontWeight: 600, fontSize: 14, borderBottom: `2px solid ${a ? 'var(--accent)' : 'transparent'}`, color: a ? 'var(--text)' : 'var(--text-3)' });
   const pending = waitlist.filter((w) => w.status === 'pending').length;
 
@@ -72,6 +84,8 @@ export function AdminDashboard({ servers, promos, invoices, waitlist, stats, ale
     <div>
       <div style={{ display: 'flex', gap: 8, borderBottom: '1px solid var(--border)', marginBottom: 20, flexWrap: 'wrap' }}>
         <div style={tabStyle(tab === 'overview')} onClick={() => setTab('overview')}>Overview</div>
+        <div style={tabStyle(tab === 'traffic')} onClick={() => setTab('traffic')}>Traffic</div>
+        <div style={tabStyle(tab === 'health')} onClick={() => setTab('health')}>Retention</div>
         <div style={tabStyle(tab === 'servers')} onClick={() => setTab('servers')}>Servers</div>
         <div style={tabStyle(tab === 'waitlist')} onClick={() => setTab('waitlist')}>
           Waitlist{pending > 0 && <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: 'var(--bg)', background: 'var(--accent)', borderRadius: 999, padding: '1px 7px' }}>{pending}</span>}
@@ -79,7 +93,9 @@ export function AdminDashboard({ servers, promos, invoices, waitlist, stats, ale
         <div style={tabStyle(tab === 'promos')} onClick={() => setTab('promos')}>Promo codes</div>
         <div style={tabStyle(tab === 'payments')} onClick={() => setTab('payments')}>Payments</div>
       </div>
-      {tab === 'overview' && <Overview stats={stats} alertConfigured={alertConfigured} />}
+      {tab === 'overview' && <Overview stats={stats} alertConfigured={alertConfigured} funnel={funnel} />}
+      {tab === 'traffic' && <Traffic {...traffic} />}
+      {tab === 'health' && <Health {...health} />}
       {tab === 'servers' && <Servers rows={servers} />}
       {tab === 'waitlist' && <Waitlist rows={waitlist} />}
       {tab === 'promos' && <Promos rows={promos} />}
@@ -89,17 +105,106 @@ export function AdminDashboard({ servers, promos, invoices, waitlist, stats, ale
 }
 
 // ── Overview / analytics ─────────────────────────────────────
-function Stat({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
+function Stat({ label, value, sub, index = 0, accent }: { label: string; value: string | number; sub?: string; index?: number; accent?: boolean }) {
   return (
-    <div className="card" style={{ padding: 16 }}>
-      <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--text-3)', fontWeight: 600 }}>{label}</div>
-      <div className="mono" style={{ fontSize: 26, fontWeight: 600, marginTop: 4 }}>{value}</div>
-      {sub && <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>{sub}</div>}
+    <div className={`metric${accent ? ' metric-accent' : ''}`} style={{ '--i': index } as React.CSSProperties}>
+      <div className="metric-label">{label}</div>
+      <div className="metric-value">{value}</div>
+      <div className="metric-foot">{sub}</div>
     </div>
   );
 }
 
-function Overview({ stats: s, alertConfigured }: { stats: PlatformStats; alertConfigured: boolean }) {
+/** Section heading above a metric row. */
+function GroupLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Activation funnel for one install cohort.
+ *
+ * Each stage is measured against a fixed denominator — the servers that
+ * installed inside the window — so a percentage here is always a real
+ * proportion. The previous version counted each stage independently over a
+ * trailing window, which compared unrelated populations and could show a later
+ * stage as larger than an earlier one.
+ */
+function Funnel({ funnel }: { funnel: CohortFunnel }) {
+  if (funnel.cohortSize === 0) {
+    return (
+      <div className="card" style={{ fontSize: 13, color: 'var(--text-3)' }}>
+        No servers installed in the last {funnel.windowDays} days, so there&apos;s no cohort to
+        measure yet. Stages appear here once servers start installing.
+      </div>
+    );
+  }
+
+  return (
+    <section className="card">
+      <div className="row-between" style={{ marginBottom: 12 }}>
+        <div className="eyebrow">Activation funnel · last {funnel.windowDays} days</div>
+        <span style={{ fontSize: 12, color: 'var(--text-3)' }}>
+          {funnel.cohortSize} server{funnel.cohortSize === 1 ? '' : 's'} in cohort
+        </span>
+      </div>
+      {/* Width encodes the proportion, so the drop-off is visible as a shape
+          rather than something you have to read six numbers to reconstruct.
+          Equal-width boxes hid exactly the thing this chart exists to show. */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {funnel.stages.map((stage, i) => {
+          const prev = i > 0 ? funnel.stages[i - 1]! : null;
+          // Drop measured against the stage above, for the "where do we lose
+          // them" read. It can be negative when a server reaches a later stage
+          // without the earlier one — surfaced rather than clamped.
+          const drop = prev && prev.servers > 0 ? 1 - stage.servers / prev.servers : null;
+
+          return (
+            <div
+              key={stage.event}
+              className="bar-row"
+              style={{ '--i': i, borderBottom: 0, padding: '10px 12px', borderRadius: 'var(--radius-sm)' } as React.CSSProperties}
+            >
+              <div
+                className="bar-fill"
+                style={{
+                  width: `${Math.max(stage.ofCohort * 100, 1.5)}%`,
+                  opacity: 0.1 + stage.ofCohort * 0.16,
+                  '--i': i,
+                } as React.CSSProperties}
+                aria-hidden
+              />
+              <span className="bar-label" style={{ fontWeight: 600 }}>
+                {STAGE_LABELS[stage.event] ?? stage.event}
+              </span>
+              <span style={{ position: 'relative', display: 'flex', alignItems: 'baseline', gap: 10 }}>
+                {drop !== null && drop > 0.001 && (
+                  <span style={{ fontSize: 11, color: 'var(--bad)', fontVariantNumeric: 'tabular-nums' }}>
+                    −{Math.round(drop * 100)}%
+                  </span>
+                )}
+                <span style={{ fontSize: 11.5, color: 'var(--text-3)', fontVariantNumeric: 'tabular-nums' }}>
+                  {Math.round(stage.ofCohort * 100)}%
+                </span>
+                <b className="mono" style={{ fontSize: 16, fontVariantNumeric: 'tabular-nums' }}>{stage.servers}</b>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p style={{ fontSize: 11.5, color: 'var(--text-3)', margin: '12px 0 0' }}>
+        Counts servers that <i>reached</i> each stage at or after installing — not that they passed
+        through every prior one. A server that pays without finishing setup shows under Paid and not
+        under Setup done, which is worth seeing rather than smoothing over.
+      </p>
+    </section>
+  );
+}
+
+function Overview({ stats: s, alertConfigured, funnel }: { stats: PlatformStats; alertConfigured: boolean; funnel: CohortFunnel }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -128,34 +233,36 @@ function Overview({ stats: s, alertConfigured }: { stats: PlatformStats; alertCo
         </div>
       )}
 
-      <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}>Servers</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-        <Stat label="Total servers" value={s.servers.total} sub={`+${s.servers.new7d} this week`} />
-        <Stat label="Live (approved)" value={s.servers.approved} />
-        <Stat label="Set up" value={s.servers.setupComplete} />
-        <Stat label="Blocked" value={s.servers.blocked} />
+      <Funnel funnel={funnel} />
+
+      <GroupLabel>Servers</GroupLabel>
+      <div className="metric-grid stagger">
+        <Stat label="Total servers" value={s.servers.total} sub={`+${s.servers.new7d} this week`}  index={0} />
+        <Stat label="Live (approved)" value={s.servers.approved}  index={1} />
+        <Stat label="Set up" value={s.servers.setupComplete}  index={2} />
+        <Stat label="Blocked" value={s.servers.blocked}  index={3} />
       </div>
 
-      <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}>Plans</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 12 }}>
-        <Stat label="Free" value={s.plans.free} />
-        <Stat label="Community" value={s.plans.community} />
-        <Stat label="Pro" value={s.plans.pro} />
-        <Stat label="Enterprise" value={s.plans.enterprise} />
+      <GroupLabel>Plans</GroupLabel>
+      <div className="metric-grid stagger">
+        <Stat label="Free" value={s.plans.free}  index={0} />
+        <Stat label="Community" value={s.plans.community}  index={1} />
+        <Stat label="Pro" value={s.plans.pro}  index={2} />
+        <Stat label="Enterprise" value={s.plans.enterprise}  index={3} />
       </div>
 
-      <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}>Members &amp; revenue</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-        <Stat label="Memberships" value={s.members.memberships} sub={`${s.members.unique} unique members`} />
-        <Stat label="Total revenue" value={usd(s.revenue.totalUsd)} sub={`${usd(s.revenue.last30dUsd)} last 30d`} />
-        <Stat label="Paid invoices" value={s.revenue.paidInvoices} />
-        <Stat label="Pending invoices" value={s.revenue.pendingInvoices} />
+      <GroupLabel>Members &amp; revenue</GroupLabel>
+      <div className="metric-grid stagger">
+        <Stat label="Memberships" value={s.members.memberships} sub={`${s.members.unique} unique members`}  index={0} />
+        <Stat label="Total revenue" value={usd(s.revenue.totalUsd)} sub={`${usd(s.revenue.last30dUsd)} last 30d`}  index={1} />
+        <Stat label="Paid invoices" value={s.revenue.paidInvoices}  index={2} />
+        <Stat label="Pending invoices" value={s.revenue.pendingInvoices}  index={3} />
       </div>
 
-      <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.4 }}>Waitlist</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-        <Stat label="Total signups" value={s.waitlist.total} sub={`+${s.waitlist.new7d} this week`} />
-        <Stat label="Pending" value={s.waitlist.pending} />
+      <GroupLabel>Waitlist</GroupLabel>
+      <div className="metric-grid stagger">
+        <Stat label="Total signups" value={s.waitlist.total} sub={`+${s.waitlist.new7d} this week`}  index={0} />
+        <Stat label="Pending" value={s.waitlist.pending}  index={1} />
       </div>
     </div>
   );

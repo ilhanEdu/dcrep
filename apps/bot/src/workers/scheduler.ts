@@ -16,6 +16,7 @@ import type { Client } from 'discord.js';
 import { ALERT_COLORS, createLogger, sendAdminAlert } from '@dcrep/shared';
 import { db, getJobLastRuns, markJobRun, recomputeQueueDepth } from '@dcrep/db';
 import { runDecay } from './decay-worker.js';
+import { runReactionRingSweep } from './anti-gaming-worker.js';
 import { runArchetypes } from './archetype-worker.js';
 import { runCleanup } from './cleanup-worker.js';
 import { runBackfillPoll, runWeeklyDigest, runWelcomePoll } from './digest-worker.js';
@@ -31,6 +32,7 @@ import { aiJudgeEnabled, aiJudgeQueueDepth } from '../services/ai-judge-service.
 const log = createLogger('scheduler');
 
 const DAY_MS = 24 * 60 * 60_000;
+const HOUR_MS = 60 * 60_000;
 const CHECK_TICK_MS = 15 * 60_000;
 const WELCOME_POLL_MS = 60_000;
 const HEARTBEAT_MS = 15 * 60_000;
@@ -43,6 +45,9 @@ interface Job {
 
 const JOBS: Job[] = [
   { name: 'decay', intervalMs: DAY_MS, run: () => runDecay() },
+  // Inside the 72h trading window, so a forming ring is seen repeatedly rather
+  // than after it has already collected a cycle's rewards.
+  { name: 'reaction-rings', intervalMs: 6 * HOUR_MS, run: () => runReactionRingSweep() },
   { name: 'cleanup', intervalMs: DAY_MS, run: () => runCleanup() },
   { name: 'plan-expiry', intervalMs: DAY_MS, run: () => runExpiryDowngrade() },
   { name: 'payment-reconciliation', intervalMs: DAY_MS, run: () => runPaymentReconciliation() },
@@ -56,6 +61,13 @@ let checkTimer: NodeJS.Timeout | null = null;
 let welcomeTimer: NodeJS.Timeout | null = null;
 let heartbeatTimer: NodeJS.Timeout | null = null;
 let checking = false;
+
+/**
+ * Injected rather than imported: `index.ts` owns the limiter and already
+ * imports this module, so importing it back would be a cycle.
+ */
+let ingestLimiter: { stats(): { inFlight: number; queued: number; shed: number } } | null = null;
+let lastShedSeen = 0;
 
 /** Run every due job, then persist the attempt time (so a failing job retries
  * next interval, not every 15 minutes, and can't tight-loop). */
@@ -99,7 +111,11 @@ async function safe(label: string, fn: () => Promise<unknown>): Promise<void> {
   }
 }
 
-export function startScheduler(client: Client): void {
+export function startScheduler(
+  client: Client,
+  limiter?: { stats(): { inFlight: number; queued: number; shed: number } },
+): void {
+  ingestLimiter = limiter ?? null;
   // Catch up on anything missed while the process was down, shortly after boot.
   setTimeout(() => {
     void checkDueJobs(client);
@@ -144,13 +160,37 @@ async function heartbeat(client: Client): Promise<void> {
     log.error('heartbeat could not reach the database', { err });
   }
 
+  const ingestStats = ingestLimiter?.stats();
+
   log.info('heartbeat', {
     guilds: client.guilds.cache.size,
     recomputeQueueDepth: depth,
     aiJudgeQueueDepth: aiJudgeEnabled() ? aiJudgeQueueDepth() : undefined,
+    ingestInFlight: ingestStats?.inFlight,
+    ingestQueued: ingestStats?.queued,
+    ingestShed: ingestStats?.shed,
     dbOk,
     wsPing: client.ws.ping,
   });
+
+  // Shedding means messages are going unscored right now. It is survivable by
+  // design, but it is never normal, and it is invisible from outside the
+  // process — nobody files a bug for a score that was silently never awarded.
+  if (ingestStats && ingestStats.shed > lastShedSeen) {
+    const delta = ingestStats.shed - lastShedSeen;
+    lastShedSeen = ingestStats.shed;
+    if (shouldAlert('ingest-shed')) {
+      await sendAdminAlert({
+        title: '⚠️ Ingest over capacity — messages going unscored',
+        description:
+          `${delta.toLocaleString()} event(s) shed since the last heartbeat ` +
+          `(${ingestStats.shed.toLocaleString()} total). The bot is receiving events ` +
+          'faster than the database can absorb them. Check database latency first — ' +
+          'the bot should be in the same region as Postgres.',
+        color: ALERT_COLORS.danger,
+      });
+    }
+  }
 
   if (!dbOk && shouldAlert('db-unreachable')) {
     await sendAdminAlert({

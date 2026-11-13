@@ -8,6 +8,7 @@
 import { and, desc, eq, gte } from 'drizzle-orm';
 import {
   CONSISTENCY,
+  IMPACT,
   VALIDATION,
   aggregateImpact,
   aggregateQuality,
@@ -23,6 +24,7 @@ import { dayKey, SYBIL_SUSPECT_WEIGHT, TIER_BY_NAME } from '@dcrep/shared';
 import type { ContributionFeatures, Tier } from '@dcrep/shared';
 import type { Database } from '../client';
 import { getServerScoringConfig } from './scoring-config';
+import type { ImpactFeatures } from './impact';
 import {
   bookmarks,
   contributions,
@@ -60,6 +62,7 @@ export async function recomputeMemberScore(
   // ── Quality + consistency source rows ──────────────────────
   const contribRows = await db
     .select({
+      id: contributions.id,
       qualityScore: contributions.qualityScore,
       scoredAt: contributions.scoredAt,
       features: contributions.features,
@@ -87,7 +90,12 @@ export async function recomputeMemberScore(
 
   // ── Validation: reactions on this member's contributions ────
   const reactRows = await db
-    .select({ reactorTier: reactions.reactorTier, flagged: reactions.isTradingFlagged })
+    .select({
+      reactorTier: reactions.reactorTier,
+      flagged: reactions.isTradingFlagged,
+      contributionId: reactions.contributionId,
+      at: reactions.createdAt,
+    })
     .from(reactions)
     .innerJoin(contributions, eq(reactions.contributionId, contributions.id))
     .where(
@@ -161,7 +169,7 @@ export async function recomputeMemberScore(
     threadReachCount,
   });
 
-  // ── Impact: bookmarks + solved threads ──────────────────────
+  // ── Impact ──────────────────────────────────────────────────
   const bmRows = await db
     .select({ cid: bookmarks.contributionId, by: bookmarks.byServerMemberId })
     .from(bookmarks)
@@ -176,12 +184,36 @@ export async function recomputeMemberScore(
     (r) => (r.features as ContributionFeatures & { solved?: boolean })?.solved === true,
   ).length;
 
+  // Reply / cross-channel references count distinct other members (written by
+  // recordReference). Longevity: someone else still engaged with the message
+  // `longevityDays` after it was posted, by reply, link, thread reply, solve
+  // mark or reaction.
+  const lastReactionAt = new Map<string, number>();
+  for (const r of reactRows) {
+    const t = r.at.getTime();
+    if (t > (lastReactionAt.get(r.contributionId) ?? 0)) lastReactionAt.set(r.contributionId, t);
+  }
+  const longevityMs = IMPACT.longevityDays * 86_400_000;
+  let replyReferences = 0;
+  let crossReferences = 0;
+  let longLivedContributions = 0;
+  for (const r of contribRows) {
+    const f = (r.features ?? {}) as ImpactFeatures;
+    replyReferences += f.refBy?.length ?? 0;
+    crossReferences += f.xrefBy?.length ?? 0;
+    const engagedAt = Math.max(
+      f.lastEngagedAt ? Date.parse(f.lastEngagedAt) : 0,
+      lastReactionAt.get(r.id) ?? 0,
+    );
+    if (engagedAt - r.scoredAt.getTime() >= longevityMs) longLivedContributions++;
+  }
+
   const i = aggregateImpact({
     bookmarkMemberCounts,
-    replyReferences: 0,
+    replyReferences,
     solvedThreads,
-    crossReferences: 0,
-    longLivedContributions: 0,
+    crossReferences,
+    longLivedContributions,
   });
 
   // ── Penalties ───────────────────────────────────────────────

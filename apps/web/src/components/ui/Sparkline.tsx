@@ -12,6 +12,13 @@ interface SparklineProps {
   max?: number;
 }
 
+/** Small deterministic string hash (djb2), for stable unique element ids. */
+function hash(input: string): string {
+  let h = 5381;
+  for (let i = 0; i < input.length; i += 1) h = ((h << 5) + h + input.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
 export function Sparkline({ values, height = 170, color = 'var(--accent)', min, max }: SparklineProps) {
   if (values.length < 2) {
     return (
@@ -38,7 +45,13 @@ export function Sparkline({ values, height = 170, color = 'var(--accent)', min, 
 
   const line = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
   const area = `${line} L${pts[pts.length - 1]![0].toFixed(1)} ${H - pad} L${pts[0]![0].toFixed(1)} ${H - pad} Z`;
-  const gradId = `spark-${Math.round(pts[0]![1])}-${values.length}`;
+  // The id was previously derived from the first point and the series length,
+  // so two sparklines on one page with the same shape produced the same id —
+  // and SVG resolves url(#id) to the first match, meaning the second chart
+  // silently rendered with the first one's gradient. Hash the whole series and
+  // the colour instead. Kept deterministic so this stays server-renderable
+  // (useId is a hook and would force a client component).
+  const gradId = `spark-${hash(`${color}|${values.join(',')}`)}`;
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" role="img">
@@ -49,7 +62,11 @@ export function Sparkline({ values, height = 170, color = 'var(--accent)', min, 
         </linearGradient>
       </defs>
       <path d={area} fill={`url(#${gradId})`} />
-      <path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      {/* preserveAspectRatio="none" stretches the 600-unit viewBox to the
+          container width, which also scales the stroke horizontally and makes
+          it visibly thicker on verticals than horizontals. non-scaling-stroke
+          keeps the weight uniform. */}
+      <path className="chart-line" d={line} stroke={color} strokeWidth="2.5" />
     </svg>
   );
 }

@@ -13,14 +13,25 @@ import {
   dueScoreResets,
   findExpiredDeletions,
   purgeMember,
+  purgeStaleWebEvents,
   resetServerScores,
 } from '@dcrep/db';
 
 const CONTENT_RETENTION_DAYS = 30;
 const DELETION_GRACE_DAYS = 30;
+/** Analytics rows. Long enough for month-over-month trends, short enough that
+ *  the table stays small. The visitor hash already rotates daily, so this is
+ *  about storage rather than about re-anonymizing anything. */
+const ANALYTICS_RETENTION_DAYS = 400;
 
-export async function runCleanup(): Promise<{ anonymized: number; purged: number; resets: number }> {
+export async function runCleanup(): Promise<{
+  anonymized: number;
+  purged: number;
+  resets: number;
+  webEventsPurged: number;
+}> {
   const anonymized = await anonymizeStaleContent(db, CONTENT_RETENTION_DAYS);
+  const webEventsPurged = await purgeStaleWebEvents(db, ANALYTICS_RETENTION_DAYS);
 
   const expired = await findExpiredDeletions(db, DELETION_GRACE_DAYS);
   for (const m of expired) {
@@ -34,5 +45,5 @@ export async function runCleanup(): Promise<{ anonymized: number; purged: number
     await clearScoreResetSchedule(db, serverId);
   }
 
-  return { anonymized, purged: expired.length, resets: resets.length };
+  return { anonymized, purged: expired.length, resets: resets.length, webEventsPurged };
 }

@@ -1,83 +1,147 @@
 /**
  * Platform-admin control panel (/admin) — restricted to PLATFORM_ADMIN_DISCORD_IDS.
  * Manage every server's plan, block/unblock rule-violating servers, run promo
- * codes, and review crypto payments.
+ * codes, review crypto payments, and read the traffic + activation funnels.
  */
 
 import { redirect } from 'next/navigation';
-import { db, funnelCounts, getPlatformStats, listAllServers, listCryptoInvoices, listPromoCodes, listWaitlistEntries } from '@dcrep/db';
+import {
+  cohortFunnel,
+  conversionCounts,
+  db,
+  deviceBreakdown,
+  getPlatformStats,
+  listAllServers,
+  listCryptoInvoices,
+  listPromoCodes,
+  listWaitlistEntries,
+  topCountries,
+  topPages,
+  topReferrers,
+  topSources,
+  retentionCohorts,
+  serverHealth,
+  trafficSummary,
+  trafficTimeseries,
+} from '@dcrep/db';
 import { adminAlertConfigured } from '@dcrep/shared';
 import { currentDiscordId, isPlatformAdmin } from '@/lib/platform-admin';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 
 export const dynamic = 'force-dynamic';
 
-/** Funnel stages in order — installs at the top, money at the bottom. */
-const FUNNEL_STAGES: { event: string; label: string }[] = [
-  { event: 'server_registered', label: 'Installed' },
-  { event: 'server_approved', label: 'Approved' },
-  { event: 'setup_completed', label: 'Setup done' },
-  { event: 'backfill_completed', label: 'Backfilled' },
-  { event: 'checkout_started', label: 'Checkout' },
-  { event: 'plan_activated', label: 'Paid' },
-];
+const WINDOW_DAYS = 30;
+const RETENTION_WEEKS = 8;
 
 export default async function AdminPage() {
   const me = await currentDiscordId();
   if (!isPlatformAdmin(me)) redirect('/dashboard');
 
-  const [servers, promos, invoices, waitlist, stats, funnel] = await Promise.all([
+  /**
+   * Analytics and retention are supplementary. Server management, payments and
+   * the waitlist queue are the operational core of this page, and a reporting
+   * query must never be the reason you can't reach them — an unapplied
+   * migration or a slow aggregate would otherwise 500 the whole panel.
+   *
+   * Each falls back to an empty result and raises a banner instead.
+   */
+  let degraded = false;
+  async function optional<T>(work: Promise<T>, fallback: T): Promise<T> {
+    try {
+      return await work;
+    } catch (err) {
+      degraded = true;
+      console.error('[admin] supplementary query failed:', err);
+      return fallback;
+    }
+  }
+
+  const emptySummary = {
+    visitors: 0,
+    sessions: 0,
+    pageviews: 0,
+    bounceRate: 0,
+    previous: { visitors: 0, sessions: 0, pageviews: 0, bounceRate: 0 },
+  };
+
+  const [
+    servers,
+    promos,
+    invoices,
+    waitlist,
+    stats,
+    funnel,
+    summary,
+    series,
+    pages,
+    referrers,
+    sources,
+    countries,
+    devices,
+    conversion,
+    cohorts,
+    health,
+  ] = await Promise.all([
     listAllServers(db),
     listPromoCodes(db),
     listCryptoInvoices(db, { limit: 100 }),
     listWaitlistEntries(db),
     getPlatformStats(db),
-    funnelCounts(db, 30),
+    optional(cohortFunnel(db, WINDOW_DAYS), {
+      cohortSize: 0,
+      windowDays: WINDOW_DAYS,
+      stages: [],
+    }),
+    optional(trafficSummary(db, WINDOW_DAYS), emptySummary),
+    optional(trafficTimeseries(db, WINDOW_DAYS), []),
+    optional(topPages(db, WINDOW_DAYS), []),
+    optional(topReferrers(db, WINDOW_DAYS), []),
+    optional(topSources(db, WINDOW_DAYS), []),
+    optional(topCountries(db, WINDOW_DAYS), []),
+    optional(deviceBreakdown(db, WINDOW_DAYS), []),
+    optional(conversionCounts(db, WINDOW_DAYS), {
+      visitors: 0,
+      inviteClicks: 0,
+      ctaClicks: 0,
+      inviteRate: 0,
+    }),
+    optional(retentionCohorts(db, RETENTION_WEEKS), []),
+    optional(serverHealth(db), []),
   ]);
   const pendingWaitlist = waitlist.filter((w) => w.status === 'pending').length;
-  const funnelByEvent = new Map(funnel.map((f) => [f.event, f]));
 
   return (
-    <main className="page" style={{ maxWidth: 1000 }}>
+    <main className="page page-wide">
       <h2 className="display" style={{ fontSize: 24, fontWeight: 700, margin: '0 0 4px' }}>Platform Admin</h2>
       <p style={{ color: 'var(--text-3)', marginTop: 0, marginBottom: 24 }}>
         {servers.length} server{servers.length === 1 ? '' : 's'} · {promos.length} promo code{promos.length === 1 ? '' : 's'} · {invoices.length} payment{invoices.length === 1 ? '' : 's'} · {pendingWaitlist} pending waitlist
       </p>
 
-      <section className="card" style={{ marginBottom: 24 }}>
-        <div className="row-between" style={{ marginBottom: 12 }}>
-          <div className="eyebrow">Activation funnel · last 30 days</div>
-          <span style={{ fontSize: 12, color: 'var(--text-3)' }}>distinct servers per stage</span>
+      {degraded && (
+        <div
+          className="card"
+          style={{ borderColor: 'var(--warn)', color: 'var(--warn)', fontSize: 13, marginBottom: 20 }}
+        >
+          Reporting data is unavailable — the rest of this panel still works. The usual cause is an
+          unapplied migration: run <b className="mono">npm run db:migrate</b>. Check the server log
+          for the underlying error.
         </div>
-        <div className="grid-flow">
-          {FUNNEL_STAGES.map((stage, idx) => {
-            const row = funnelByEvent.get(stage.event);
-            const count = row?.servers ?? 0;
-            const prev = idx > 0 ? funnelByEvent.get(FUNNEL_STAGES[idx - 1]!.event)?.servers ?? 0 : null;
-            const rate = prev && prev > 0 ? Math.round((count / prev) * 100) : null;
-            return (
-              <div
-                key={stage.event}
-                style={{
-                  padding: '12px 10px',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--surface-2)',
-                  border: '1px solid var(--border)',
-                  textAlign: 'center',
-                }}
-              >
-                <div className="mono" style={{ fontSize: 22, fontWeight: 700 }}>{count}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-2)', marginTop: 2 }}>{stage.label}</div>
-                <div style={{ fontSize: 10.5, color: 'var(--text-3)', marginTop: 4, minHeight: 13 }}>
-                  {rate !== null ? `${rate}% of prev` : ' '}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      )}
 
       <AdminDashboard
+        funnel={funnel}
+        traffic={{
+          summary,
+          series,
+          pages,
+          referrers,
+          sources,
+          countries,
+          devices,
+          conversion,
+          windowDays: WINDOW_DAYS,
+        }}
+        health={{ cohorts, servers: health, retentionWeeks: RETENTION_WEEKS }}
         servers={servers.map((s) => ({
           id: s.id,
           name: s.name,

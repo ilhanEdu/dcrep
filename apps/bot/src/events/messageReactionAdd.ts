@@ -7,7 +7,15 @@
 import type { MessageReaction, PartialMessageReaction, PartialUser, User } from 'discord.js';
 import { VALIDATION } from '@dcrep/scoring';
 import { contentHash } from '@dcrep/shared';
-import { addBrainExample, db, hasBrainExample, recordReaction, resolveContext } from '@dcrep/db';
+import {
+  addBrainExample,
+  db,
+  hasBrainExample,
+  markSolved,
+  recordBookmark,
+  recordReaction,
+  resolveContext,
+} from '@dcrep/db';
 import { guildInput, userInput } from '../lib/discord-map.js';
 import { queueRecompute } from '../services/score-service.js';
 import { checkReactionTrading } from '../services/anti-gaming-service.js';
@@ -47,6 +55,20 @@ export async function onMessageReactionAdd(
     queueRecompute(authorId);
     // §4.4 — reaction-trading detection over the reactor↔author pair.
     await checkReactionTrading(server.id, serverMember.id, authorId);
+  }
+
+  // § Impact — 🔖 saves a message; ✅ from the member who opened a help thread
+  // marks the answer that solved it.
+  const emoji = full.emoji.name;
+  if (emoji === '🔖') {
+    const saved = await recordBookmark(db, full.message.id, serverMember.id);
+    if (saved) queueRecompute(saved);
+  } else if (emoji === '✅') {
+    const channel = full.message.channel;
+    if (channel.isThread() && channel.ownerId === reactor.id) {
+      const solver = await markSolved(db, full.message.id, serverMember.id);
+      if (solver) queueRecompute(solver);
+    }
   }
 
   // Phase 2 §5 — implicit brain teaching: a message the community strongly

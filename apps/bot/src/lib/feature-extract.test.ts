@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractFeatures } from './feature-extract.js';
+import { extractCrossReferences, extractFeatures } from './feature-extract.js';
 
 describe('extractFeatures', () => {
   it('detects code blocks and links', () => {
@@ -21,5 +21,24 @@ describe('extractFeatures', () => {
 
   it('measures trimmed length', () => {
     expect(extractFeatures({ content: '   hello   ' }).length).toBe(5);
+  });
+});
+
+describe('extractCrossReferences', () => {
+  const link = (g: string, c: string, m: string) => `https://discord.com/channels/${g}/${c}/${m}`;
+
+  it('returns linked message ids from other channels of the same guild', () => {
+    const text = `see ${link('1', '20', '300')} and ${link('1', '21', '301')}`;
+    expect(extractCrossReferences(text, '1', '10')).toEqual(['300', '301']);
+  });
+
+  it('ignores same-channel links, other guilds, and repeats', () => {
+    const text = [link('1', '10', '300'), link('2', '20', '301'), link('1', '20', '302'), link('1', '20', '302')].join(' ');
+    expect(extractCrossReferences(text, '1', '10')).toEqual(['302']);
+  });
+
+  it('caps how many messages one message can credit', () => {
+    const text = [1, 2, 3, 4, 5].map((n) => link('1', '20', String(n))).join(' ');
+    expect(extractCrossReferences(text, '1', '10')).toHaveLength(3);
   });
 });
