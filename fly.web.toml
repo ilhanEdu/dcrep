@@ -1,0 +1,39 @@
+# Fly.io config for the dcRep web app (Next.js).
+# The bot is a separate app with its own config (fly.toml).
+#
+# First deploy:
+#   fly apps create dcrep-web
+#   fly secrets set -c fly.web.toml DATABASE_URL=... NEXTAUTH_SECRET=... (full list in docs/deployment/FLY_WEB.md)
+#   fly deploy -c fly.web.toml
+app = "dcrep-web"
+
+# Next to Supabase (AWS ap-northeast-1, Tokyo) and the bot. See fly.toml.
+primary_region = "nrt"
+
+[build]
+  dockerfile = "Dockerfile.web"
+  ignorefile = ".dockerignore.web"
+
+[build.args]
+  NEXT_PUBLIC_APP_URL = "https://dcrep.xyz"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # One machine stays up. The rate limiter's fallback is an in-process counter,
+  # which is only a real limit while there is exactly one long-lived process;
+  # set the Upstash secrets before running more than one machine.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "30s"
+    method = "GET"
+    path = "/api/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1024mb"

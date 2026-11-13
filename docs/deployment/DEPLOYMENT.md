@@ -1,7 +1,7 @@
 # Deploying dcRep
 
-Two deployables: the **web app** (Next.js → AWS, see
-[AWS_DEPLOYMENT.md](./AWS_DEPLOYMENT.md)) and the **bot** (always-on
+Two deployables: the **web app** (Next.js → Fly.io, see
+[FLY_WEB.md](./FLY_WEB.md)) and the **bot** (always-on
 worker → Fly.io / Railway / any container host). Both read the same Postgres
 (Supabase) and the same env vars (see `.env.example`).
 
@@ -23,11 +23,14 @@ npm -w @dcrep/bot run register          # global (~1h propagation)
 DISCORD_DEV_GUILD_ID=... npm -w @dcrep/bot run register   # instant, one test guild
 ```
 
-## 1. Web app → AWS
+## 1. Web app → Fly.io
 
-See **[AWS_DEPLOYMENT.md](./AWS_DEPLOYMENT.md)** - CloudFront + S3 + a Lambda
-server function, provisioned by SST from `sst.config.ts`. Secrets go in SSM via
-`npx sst secret set`, not in a dashboard.
+See **[FLY_WEB.md](./FLY_WEB.md)**: one always-on machine in `nrt`, built from
+`Dockerfile.web` and configured by `fly.web.toml`.
+
+[AWS_DEPLOYMENT.md](./AWS_DEPLOYMENT.md) and `sst.config.ts` describe the
+serverless alternative. They are kept, but nothing is deployed there: the AWS
+account was never activated.
 
 The repo's `vercel.json` is left in place only as a rollback path while DNS is
 still being cut over; it is not the deployment target.

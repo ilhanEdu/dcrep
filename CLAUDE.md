@@ -34,11 +34,14 @@
 
 ## Project-specific notes
 
-- **Hosting.** Web app deploys to AWS via SST ([sst.config.ts](./sst.config.ts),
-  runbook in [docs/deployment/AWS_DEPLOYMENT.md](./docs/deployment/AWS_DEPLOYMENT.md)). SST is Pulumi-based
-  infrastructure-as-code, which satisfies the IaC rule above; do not replace it
-  with ad-hoc CLI provisioning. The Discord bot stays on Fly.io - it is an
-  always-on Gateway websocket client and does not belong on Lambda.
+- **Hosting.** Both tiers run on Fly.io in `nrt`: the web app from
+  `Dockerfile.web` + `fly.web.toml` (runbook in
+  [docs/deployment/FLY_WEB.md](./docs/deployment/FLY_WEB.md)), the Discord bot
+  from `Dockerfile` + `fly.toml`. The AWS path ([sst.config.ts](./sst.config.ts),
+  [docs/deployment/AWS_DEPLOYMENT.md](./docs/deployment/AWS_DEPLOYMENT.md)) is
+  kept as an undeployed alternative; the AWS account was never activated. The
+  `deploy.yml` workflow still targets AWS and will fail on a push to `main`
+  until it is disabled or repointed.
 - **Regions.** Supabase runs in **`ap-northeast-1`** (Tokyo) - confirm from the
   `DATABASE_URL` host, which carries the region, rather than from memory. Both
   compute tiers sit next to it: the Lambda (`sst.config.ts`) and the Discord bot

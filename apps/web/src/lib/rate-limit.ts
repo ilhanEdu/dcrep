@@ -111,8 +111,18 @@ export async function rateLimit(
   return memoryLimit(key, limit, windowMs);
 }
 
-/** Client IP for keying anonymous endpoints (Vercel sets x-forwarded-for). */
+/**
+ * Client IP for keying anonymous endpoints.
+ *
+ * On Fly the proxy sets `fly-client-ip` itself, so it cannot be forged. It
+ * *appends* to `x-forwarded-for` instead of replacing it, which makes that
+ * header's first entry whatever the caller chose to send: keying on it would
+ * let anyone reset their own rate limit with a made-up header. The forwarded
+ * headers remain as the fallback for hosts that overwrite them (Vercel).
+ */
 export function clientIp(req: Request): string {
+  const fly = req.headers.get('fly-client-ip');
+  if (fly) return fly.trim();
   const fwd = req.headers.get('x-forwarded-for');
   return fwd?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
 }
