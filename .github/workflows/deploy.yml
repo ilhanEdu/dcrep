@@ -5,10 +5,11 @@ name: Deploy web → AWS
 #
 # Deploys are gated on the `verify` job in ci.yml passing. A broken build
 # should never reach production just because it was pushed to main.
+# The push trigger is off: the web app deploys to Fly (docs/deployment/FLY_WEB.md)
+# and the AWS account behind this workflow was never activated, so every merge
+# to main produced a failed run. Kept as a manual workflow in case the AWS path
+# is picked up again.
 on:
-  push:
-    branches: [main]
-  # Manual re-deploy without a commit (e.g. after rotating a secret).
   workflow_dispatch:
 
 # Never run two deploys against the same stage at once — concurrent SST runs
