@@ -17,10 +17,11 @@ import {
   isDuplicateForMember,
   recordContribution,
   recordFlag,
+  recordReference,
   resolveContext,
   touchActivity,
 } from '@dcrep/db';
-import { extractFeatures } from '../lib/feature-extract.js';
+import { extractCrossReferences, extractFeatures } from '../lib/feature-extract.js';
 import { scoreMessage } from '../lib/score-message.js';
 import { isServerApproved } from '../lib/waitlist.js';
 import { resolveChannel } from '../lib/channel.js';
@@ -148,6 +149,18 @@ export async function onMessageCreate(message: Message): Promise<void> {
         if (starterAuthorId) queueRecompute(starterAuthorId);
       }),
     );
+  }
+
+  // § Impact — this message replied to, or linked from another channel, an
+  // earlier contribution. Credits that contribution's author, not the sender.
+  const credit = (targetId: string, kind: 'reply' | 'crossref') =>
+    recordReference(db, targetId, serverMember.id, kind).then((authorId) => {
+      if (authorId) queueRecompute(authorId);
+    });
+  const repliedTo = message.reference?.messageId;
+  if (repliedTo) followUps.push(credit(repliedTo, 'reply'));
+  for (const id of extractCrossReferences(message.content, message.guildId, message.channelId)) {
+    if (id !== repliedTo) followUps.push(credit(id, 'crossref'));
   }
 
   const settled = await Promise.allSettled(followUps);

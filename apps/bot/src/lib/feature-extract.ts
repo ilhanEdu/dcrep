@@ -32,3 +32,25 @@ export function extractFeatures(msg: RawMessage): ContributionFeatures {
     isQuestion: /\?\s*$/.test(trimmed) || /^(how|why|what|when|where|can|does|is|should)\b/i.test(trimmed),
   };
 }
+
+const MESSAGE_LINK_RE = /discord(?:app)?\.com\/channels\/(\d+)\/(\d+)\/(\d+)/g;
+/** A message can credit at most this many linked messages. */
+const MAX_CROSS_REFS = 3;
+
+/**
+ * Ids of messages this one links to from a *different* channel of the same
+ * guild — the Impact "cross-reference" signal. Same-channel links are left to
+ * the reply signal, and other guilds' links are none of this server's business.
+ */
+export function extractCrossReferences(
+  content: string,
+  guildId: string,
+  channelId: string,
+): string[] {
+  const ids = new Set<string>();
+  for (const m of content.matchAll(MESSAGE_LINK_RE)) {
+    if (m[1] === guildId && m[2] !== channelId) ids.add(m[3]!);
+    if (ids.size >= MAX_CROSS_REFS) break;
+  }
+  return [...ids];
+}

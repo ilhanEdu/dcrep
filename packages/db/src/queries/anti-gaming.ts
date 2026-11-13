@@ -656,6 +656,8 @@ export async function bumpThreadEngagement(
     threadReplies: (f.threadReplies ?? 0) + 1,
     distinctRepliers: repliers.size,
     replierIds: [...repliers],
+    // Feeds Impact longevity (see recompute). The author's own replies don't count.
+    ...(replierServerMemberId !== c.authorId ? { lastEngagedAt: new Date().toISOString() } : {}),
   };
   await db.update(contributions).set({ features: updated }).where(eq(contributions.id, c.id));
   return c.authorId;
