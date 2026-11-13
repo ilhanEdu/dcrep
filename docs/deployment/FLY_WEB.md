@@ -4,8 +4,14 @@ The web app runs as one always-on Node process (`next start`) in Tokyo (`nrt`),
 next to Supabase and the bot. Config: [`fly.web.toml`](../../fly.web.toml).
 Image: [`Dockerfile.web`](../../Dockerfile.web).
 
-Not yet deployed as of 2026-11-13. The image has not been built on Fly; `next
-build` is proven by CI, the container itself is not.
+Deployed 2026-11-13 as `dcrep-web` at <https://dcrep-web.fly.dev>, one
+`shared-cpu-1x` / 1 GB machine. Smoke test that day: `/api/health` ok with the
+database, pages 200, CSP nonce matches, and the waitlist limit returned 429 on
+the sixth request even with a different forged `X-Forwarded-For` each time.
+Discord sign-in and the DNS cutover were not yet done.
+
+DNS records Fly expects (apex and `www`): `A 66.241.124.23`,
+`AAAA 2a09:8280:1::201:df40:0`.
 
 ## One-time setup
 
