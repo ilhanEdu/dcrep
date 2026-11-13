@@ -12,7 +12,7 @@ primary_region = "nrt"
 
 [build]
   dockerfile = "Dockerfile.web"
-  ignorefile = ".dockerignore.web"
+  ignorefile = "Dockerfile.web.dockerignore"
 
 [build.args]
   NEXT_PUBLIC_APP_URL = "https://dcrep.xyz"
